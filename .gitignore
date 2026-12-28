@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Claves propias de cada entorno (copiar de supabase.example.json)
+/config/supabase.json

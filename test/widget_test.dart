@@ -1,30 +1,81 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:fletesflex/main.dart';
+import 'package:fletesflex/routes.dart';
+import 'package:fletesflex/screens/login_screen.dart';
+import 'package:fletesflex/services/auth_service.dart';
+import 'package:fletesflex/utils/email.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:fletesflex/main.dart';
+User _user(Map<String, dynamic> metadata) => User(
+      id: 'u1',
+      appMetadata: const {},
+      userMetadata: metadata,
+      aud: 'authenticated',
+      createdAt: '2026-01-01T00:00:00Z',
+    );
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  test('normalizeEmail cleans valid addresses and rejects the rest', () {
+    expect(normalizeEmail(' Ana.Paz@Ejemplo.com '), 'ana.paz@ejemplo.com');
+    for (final input in ['', 'ana', 'ana@', 'ana@ejemplo', 'a b@c.com']) {
+      expect(normalizeEmail(input), isNull, reason: input);
+    }
+  });
+
+  test('routeFor sends each account to its first screen', () {
+    expect(AuthService.routeFor(_user({})), AppRoutes.elegirRol);
+    expect(
+      AuthService.routeFor(_user({'role': 'solicitante'})),
+      AppRoutes.home,
+    );
+    expect(
+      AuthService.routeFor(_user({'role': 'transportista'})),
+      AppRoutes.transportistaSolicitudes,
+    );
+  });
+
+  testWidgets('app starts and leaves the splash', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MyApp());
+    expect(find.text('FletesFlex'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('login: bad email stays, good one asks for the code',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: const LoginScreen(), routes: {
+        AppRoutes.codigoVerificacion:
+            AppRoutes.table[AppRoutes.codigoVerificacion]!,
+      }),
+    );
+    final button = find.text('Continuar');
+    await tester.ensureVisible(button);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.enterText(find.byType(TextField), 'ana@');
+    await tester.tap(button);
     await tester.pump();
+    expect(find.textContaining('Revisá el email'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ana@ejemplo.com');
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresá el código'), findsOneWidget);
+
+    // A pasted code fills every box and enables "Verificar".
+    await tester.enterText(find.byType(TextField).first, '123456');
+    await tester.pump();
+    final boxes = tester.widgetList<TextField>(find.byType(TextField));
+    expect(boxes.map((box) => box.controller!.text).join(), '123456');
+    final verify = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Verificar'),
+    );
+    expect(verify.onPressed, isNotNull);
   });
 }

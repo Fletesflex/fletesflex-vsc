@@ -39,6 +39,7 @@ dependencies:
   flutter_svg: ^2.0.10+1
   # Rubik / Manrope typefaces used by the design (fetched from Google Fonts).
   google_fonts: ^6.2.1
+  supabase_flutter: ^2.18.6
 
 dev_dependencies:
   flutter_test:

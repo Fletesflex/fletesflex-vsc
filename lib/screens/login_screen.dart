@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
+import '../services/auth_service.dart';
 import '../theme/theme.dart';
 
 /// Login screen, implemented from the Figma "Login" design
@@ -15,26 +18,47 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  bool _busy = false;
 
   @override
   void dispose() {
-    _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
-  void _handleContinue() {
-    // TODO: wire up phone-number submission (send the SMS code).
-    FocusScope.of(context).unfocus();
-    Navigator.of(context).pushNamed(
-      AppRoutes.codigoVerificacion,
-      arguments: _phoneController.text,
-    );
+  /// Runs [action] with both buttons disabled, showing any failure.
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failure.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  void _handleContinueWithGoogle() {
-    // TODO: wire up Google sign-in.
+  Future<void> _handleContinue() {
+    FocusScope.of(context).unfocus();
+    final email = _emailController.text;
+    return _run(() async {
+      await AuthService.sendCode(email);
+      if (!mounted) return;
+      unawaited(
+        Navigator.of(context).pushNamed(
+          AppRoutes.codigoVerificacion,
+          arguments: email,
+        ),
+      );
+    });
   }
+
+  Future<void> _handleContinueWithGoogle() =>
+      _run(AuthService.signInWithGoogle);
 
   @override
   Widget build(BuildContext context) {
@@ -54,13 +78,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const _Headlines(),
                     const SizedBox(height: AppSpacing.lg),
-                    _PhoneInput(controller: _phoneController),
+                    _EmailInput(controller: _emailController),
                     const SizedBox(height: AppSpacing.lg),
-                    _ContinueButton(onPressed: _handleContinue),
+                    _ContinueButton(onPressed: _busy ? null : _handleContinue),
                     const SizedBox(height: AppSpacing.lg),
                     const _OrDivider(),
                     const SizedBox(height: AppSpacing.lg),
-                    _GoogleButton(onPressed: _handleContinueWithGoogle),
+                    _GoogleButton(
+                      onPressed: _busy ? null : _handleContinueWithGoogle,
+                    ),
                   ],
                 ),
               ),
@@ -158,7 +184,7 @@ class _Headlines extends StatelessWidget {
         Text('Mudate sin estrés', style: AppTypography.headline),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Ingresá tu teléfono para recibir cotizaciones al instante en '
+          'Ingresá tu email para recibir cotizaciones al instante en '
           'Argentina.',
           style: AppTypography.subtitle,
         ),
@@ -167,8 +193,8 @@ class _Headlines extends StatelessWidget {
   }
 }
 
-class _PhoneInput extends StatelessWidget {
-  const _PhoneInput({required this.controller});
+class _EmailInput extends StatelessWidget {
+  const _EmailInput({required this.controller});
 
   final TextEditingController controller;
 
@@ -177,49 +203,25 @@ class _PhoneInput extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Número de teléfono', style: AppTypography.label),
+        Text('Email', style: AppTypography.label),
         const SizedBox(height: AppSpacing.xs),
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border.all(color: AppColors.border, width: 1.5),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('🇦🇷', style: TextStyle(fontSize: 16)),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text('+54 9', style: AppTypography.inputEmphasis),
-                ],
-              ),
+        TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          autocorrect: false,
+          cursorColor: AppColors.accent,
+          style: AppTypography.inputValue,
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                keyboardType: TextInputType.phone,
-                cursorColor: AppColors.accent,
-                style: AppTypography.inputValue,
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.sm,
-                  ),
-                  hintText: '11 5834 9281',
-                  hintStyle: AppTypography.inputValue
-                      .copyWith(color: AppColors.textMuted),
-                ),
-              ),
-            ),
-          ],
+            hintText: 'nombre@ejemplo.com',
+            hintStyle: AppTypography.inputValue
+                .copyWith(color: AppColors.textMuted),
+          ),
         ),
       ],
     );
@@ -229,7 +231,7 @@ class _PhoneInput extends StatelessWidget {
 class _ContinueButton extends StatelessWidget {
   const _ContinueButton({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +286,7 @@ class _DividerLine extends StatelessWidget {
 class _GoogleButton extends StatelessWidget {
   const _GoogleButton({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

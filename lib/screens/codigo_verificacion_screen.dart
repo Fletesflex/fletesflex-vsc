@@ -5,15 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
+import '../services/auth_service.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
-/// SMS one-time-code screen, implemented from the Figma
+/// Emailed one-time-code screen, implemented from the Figma
 /// "codigo-verificacion" design (file neRKyJz313WM7CEdoZdgGl, node 2051:2),
 /// reusing the tokens in `lib/theme/`.
 ///
-/// Expects the phone number entered on [LoginScreen] as the route
-/// `arguments` (a [String], without the "+54 9" prefix).
+/// Expects the email entered on [LoginScreen] as the route `arguments`
+/// (a [String]).
 class CodigoVerificacionScreen extends StatefulWidget {
   const CodigoVerificacionScreen({super.key});
 
@@ -24,7 +25,7 @@ class CodigoVerificacionScreen extends StatefulWidget {
 
 class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
   static const _codeLength = 6;
-  static const _resendSeconds = 42;
+  static const _resendSeconds = 60;
 
   final _controllers = List.generate(
     _codeLength,
@@ -34,6 +35,10 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
 
   Timer? _timer;
   int _secondsLeft = _resendSeconds;
+  bool _busy = false;
+
+  String get _email =>
+      (ModalRoute.of(context)?.settings.arguments as String?)?.trim() ?? '';
 
   @override
   void initState() {
@@ -70,7 +75,14 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
       _controllers.every((controller) => controller.text.isNotEmpty);
 
   void _handleDigitChanged(int index, String value) {
-    if (value.isNotEmpty && index < _codeLength - 1) {
+    if (value.length > 1) {
+      // Pasted or autofilled code: spread the digits over the boxes.
+      final last = (index + value.length).clamp(0, _codeLength) - 1;
+      for (var i = index; i <= last; i++) {
+        _controllers[i].text = value[i - index];
+      }
+      _focusNodes[last < _codeLength - 1 ? last + 1 : last].requestFocus();
+    } else if (value.isNotEmpty && index < _codeLength - 1) {
       _focusNodes[index + 1].requestFocus();
     } else if (value.isEmpty && index > 0) {
       _focusNodes[index - 1].requestFocus();
@@ -78,33 +90,59 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
     setState(() {});
   }
 
-  void _handleResend() {
-    // TODO: pedir un nuevo código SMS al backend.
+  /// Runs [action] with the buttons disabled. Returns whether it succeeded,
+  /// showing the reason when it didn't.
+  Future<bool> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      return mounted;
+    } on AuthFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _clearCode() {
     for (final controller in _controllers) {
       controller.clear();
     }
     _focusNodes.first.requestFocus();
+  }
+
+  Future<void> _handleResend() async {
+    final email = _email;
+    if (!await _run(() => AuthService.sendCode(email))) return;
+    _clearCode();
     _startTimer();
   }
 
-  void _handleChangeNumber() {
+  void _handleChangeEmail() {
     Navigator.of(context).maybePop();
   }
 
-  void _handleVerificar() {
-    // TODO: verificar el código ingresado contra el backend. Si la cuenta
-    // ya existe, navegar directo al Home del rol correspondiente en vez de
-    // pasar por la pantalla de elegir rol.
-    Navigator.of(context).pushNamed(AppRoutes.elegirRol);
+  Future<void> _handleVerificar() async {
+    final email = _email;
+    final code = _controllers.map((controller) => controller.text).join();
+    final verified = await _run(() => AuthService.verifyCode(email, code));
+    if (!mounted) return;
+    if (!verified) {
+      _clearCode();
+      setState(() {});
+    } else if (AuthService.isDemo) {
+      unawaited(Navigator.of(context).pushNamed(AppRoutes.elegirRol));
+    }
+    // Otherwise MyApp reacts to the new session and opens the right screen.
   }
 
   @override
   Widget build(BuildContext context) {
-    final rawPhone =
-        (ModalRoute.of(context)?.settings.arguments as String?)?.trim();
-    final displayPhone = (rawPhone == null || rawPhone.isEmpty)
-        ? '+54 9 11 5834 9281'
-        : '+54 9 $rawPhone';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -143,12 +181,14 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
                       TextSpan(
                         style: AppTypography.subtitle,
                         children: [
-                          const TextSpan(
-                            text: 'Te enviamos un código de 6 dígitos por '
-                                'SMS al ',
+                          TextSpan(
+                            text: AuthService.isDemo
+                                ? 'Modo demo: no se envía ningún email, usá '
+                                    'cualquier código. Email: '
+                                : 'Te enviamos un código de 6 dígitos a ',
                           ),
                           TextSpan(
-                            text: '$displayPhone.',
+                            text: _email,
                             style: AppTypography.subtitle.copyWith(
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
@@ -187,22 +227,24 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
                                 const SizedBox(width: AppSpacing.xxs),
                                 Text(
                                   'Podés pedir un nuevo código en '
-                                  '0:${_secondsLeft.toString().padLeft(2, '0')}',
+                                  '$_secondsLeft s',
                                   style: AppTypography.caption,
                                 ),
                               ],
                             )
                           : TextLinkButton(
                               label: 'Reenviar código',
-                              onPressed: _handleResend,
+                              onPressed: () {
+                                if (!_busy) unawaited(_handleResend());
+                              },
                               color: AppColors.textPrimary,
                             ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Center(
                       child: TextLinkButton(
-                        label: 'Cambiar número',
-                        onPressed: _handleChangeNumber,
+                        label: 'Cambiar email',
+                        onPressed: _handleChangeEmail,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -214,7 +256,7 @@ class _CodigoVerificacionScreenState extends State<CodigoVerificacionScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: PrimaryButton(
                 label: 'Verificar',
-                onPressed: _isComplete ? _handleVerificar : null,
+                onPressed: _isComplete && !_busy ? _handleVerificar : null,
               ),
             ),
           ],
@@ -247,13 +289,12 @@ class _OtpBox extends StatelessWidget {
         textAlign: TextAlign.center,
         textAlignVertical: TextAlignVertical.center,
         keyboardType: TextInputType.number,
-        maxLength: 1,
+        autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         style: AppTypography.headline.copyWith(fontSize: 28),
         cursorColor: AppColors.accent,
         decoration: const InputDecoration(
           isDense: true,
-          counterText: '',
           contentPadding: EdgeInsets.zero,
         ),
       ),

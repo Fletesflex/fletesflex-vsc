@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
+import '../services/auth_service.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
@@ -125,12 +126,7 @@ class PerfilSolicitanteScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   ProfileLogoutButton(
-                    onTap: () {
-                      // TODO: sign the user out.
-                      Navigator.of(
-                        context,
-                      ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
-                    },
+                    onTap: () => AuthService.signOut(context),
                   ),
                 ],
               ),
@@ -269,12 +265,7 @@ class MiPerfilTransportistaScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   ProfileLogoutButton(
-                    onTap: () {
-                      // TODO: sign the user out.
-                      Navigator.of(
-                        context,
-                      ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
-                    },
+                    onTap: () => AuthService.signOut(context),
                   ),
                 ],
               ),

@@ -1,12 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
+import '../services/auth_service.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
-
-/// Which side of the app the signed-up account will use.
-enum _UserRole { solicitante, transportista }
 
 /// "Elegir rol" screen, implemented from the Figma "elegir-rol" design
 /// (file neRKyJz313WM7CEdoZdgGl, node 2049:2), reusing the tokens in
@@ -19,13 +19,29 @@ class ElegirRolScreen extends StatefulWidget {
 }
 
 class _ElegirRolScreenState extends State<ElegirRolScreen> {
-  _UserRole _role = _UserRole.solicitante;
+  UserRole _role = UserRole.solicitante;
 
-  void _handleContinue() {
-    final target = _role == _UserRole.solicitante
+  bool _busy = false;
+
+  Future<void> _handleContinue() async {
+    setState(() => _busy = true);
+    try {
+      await AuthService.saveRole(_role);
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failure.message)));
+      return;
+    }
+    if (!mounted) return;
+    final target = _role == UserRole.solicitante
         ? AppRoutes.home
         : AppRoutes.verificacionIntro;
-    Navigator.of(context).pushNamedAndRemoveUntil(target, (route) => false);
+    unawaited(
+      Navigator.of(context).pushNamedAndRemoveUntil(target, (route) => false),
+    );
   }
 
   @override
@@ -64,9 +80,9 @@ class _ElegirRolScreenState extends State<ElegirRolScreen> {
                           'recibí cotizaciones de transportistas.',
                       chipIcon: 'assets/icons/role_zap.svg',
                       chipLabel: 'Cotizaciones al instante',
-                      selected: _role == _UserRole.solicitante,
+                      selected: _role == UserRole.solicitante,
                       onTap: () =>
-                          setState(() => _role = _UserRole.solicitante),
+                          setState(() => _role = UserRole.solicitante),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _RoleCard(
@@ -76,9 +92,9 @@ class _ElegirRolScreenState extends State<ElegirRolScreen> {
                           'generá ingresos con tu vehículo.',
                       chipIcon: 'assets/icons/role_shield_check.svg',
                       chipLabel: 'Requiere verificar tu identidad',
-                      selected: _role == _UserRole.transportista,
+                      selected: _role == UserRole.transportista,
                       onTap: () =>
-                          setState(() => _role = _UserRole.transportista),
+                          setState(() => _role = UserRole.transportista),
                     ),
                   ],
                 ),
@@ -88,7 +104,10 @@ class _ElegirRolScreenState extends State<ElegirRolScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 children: [
-                  PrimaryButton(label: 'Continuar', onPressed: _handleContinue),
+                  PrimaryButton(
+                    label: 'Continuar',
+                    onPressed: _busy ? null : _handleContinue,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Al continuar aceptás los Términos y la Política de '
