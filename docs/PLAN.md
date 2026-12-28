@@ -29,7 +29,7 @@ El plan asume la columna "Propuesta". Si quieren otra cosa, avisen antes de esa 
 ## Etapa 0: la base
 
 - [x] **L0 · Login** con mail y Google, y sitio publicado en Netlify.
-- [ ] **L1 · Luciano: crear la base.** Todas las tablas, permisos (RLS) y buckets de
+- [x] **L1 · Luciano: crear la base.** Todas las tablas, permisos (RLS) y buckets de
   BASE_DE_DATOS.md, el disparador que crea el perfil, y `http://localhost:5317/` en las
   direcciones permitidas de Supabase.
   *Listo cuando:* un usuario nuevo tiene su perfil y se comprobó que un usuario no puede
