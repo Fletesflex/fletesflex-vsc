@@ -49,3 +49,7 @@ app.*.map.json
 
 # Claves propias de cada entorno (copiar de supabase.example.json)
 /config/supabase.json
+
+# Supabase CLI
+/supabase/.temp/
+/supabase/.branches/

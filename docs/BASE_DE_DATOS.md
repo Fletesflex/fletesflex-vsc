@@ -4,7 +4,8 @@ Es lo que permite trabajar en paralelo: Luciano y Tiago programan contra estos n
 y estados aunque el otro no haya terminado. **Para cambiar algo de acá, lo acuerdan los
 dos** y se actualiza este archivo en el mismo pull request.
 
-Todavía no existe nada de esto. La tarea L1 crea todas las tablas.
+Las tablas, los permisos y los buckets los crea la migración `base_inicial` (L1). Las
+funciones las agrega cada tarea.
 
 ## Recorrido principal
 
@@ -113,10 +114,12 @@ servicio a `confirmado` cuando su pago queda `aprobado` desde el panel.
 ## Cómo se cambia la base
 
 1. `npx supabase migration new nombre_del_cambio` y escribir el SQL en ese archivo.
-2. Probarlo en una copia local, si hay Docker: `npx supabase start` y
-   `npx supabase db reset`.
+2. Probarlo sin tocar la base real: en `supabase/pruebas`, `npm install` la primera vez y
+   después `npm test`. Aplica todas las migraciones en memoria y comprueba los permisos.
+   Si agregás una tabla o una función, agregá también su prueba.
+   Cada migración otorga sus permisos (`grant`): por defecto la app no puede leer nada.
 3. Pull request, y que el otro lo revise.
-4. Ya en `main`, el autor avisa y lo aplica: primero `npx supabase db push --dry-run`
-   y después `npx supabase db push`.
+4. Ya en `main`, el autor avisa y lo aplica: primero `npx supabase db push --remote --dry-run`
+   y después `npx supabase db push --remote`.
 
 No apliquen migraciones los dos a la vez.

@@ -1,0 +1,13 @@
+# Solo lo que este repositorio administra. Lo que no figura acá se cambia en el panel.
+project_id = "glysfgxwvacblvergbog"
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "https://fletesflexapp.netlify.app"
+additional_redirect_urls = [
+  "https://fletesflexapp.netlify.app/",
+  "http://localhost:5317/",
+  "com.fletesflex.app://login-callback",
+]
