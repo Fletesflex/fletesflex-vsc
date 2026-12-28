@@ -39,6 +39,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>FletesFlex usa la cámara para fotos de documentos y del vehículo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FletesFlex usa tu galería para elegir fotos de documentos y del vehículo.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
 
 /// Carrier vehicle type/capacity/photos/equipment, start of the carrier
@@ -41,6 +42,7 @@ class _DatosVehiculoScreenState extends State<DatosVehiculoScreen> {
   bool _sogasElevacion = false;
   bool _escaleras = true;
   bool _mantasProteccion = false;
+  final Map<String, PickedPhoto?> _vehiclePhotos = {};
 
   void _handleContinue(BuildContext context) {
     // TODO: persist the selected vehicle type, capacity and uploaded
@@ -108,7 +110,10 @@ class _DatosVehiculoScreenState extends State<DatosVehiculoScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.sectionGap),
-        const _PhotosSection(),
+        _PhotosSection(
+          onPhotoChanged: (slot, photo) =>
+              setState(() => _vehiclePhotos[slot] = photo),
+        ),
         const SizedBox(height: AppSpacing.sectionGap),
         Text(
           'Equipo disponible',
@@ -261,113 +266,55 @@ class _VehicleTypeCard extends StatelessWidget {
 }
 
 class _PhotosSection extends StatelessWidget {
-  const _PhotosSection();
+  const _PhotosSection({required this.onPhotoChanged});
 
-  void _handleUpload(BuildContext context, String slot) {
-    // TODO: open the camera/gallery picker for the $slot vehicle photo.
-  }
+  /// Called with the slot label ("Frente", "Lateral", "Esp. de carga") and
+  /// its new photo, or null when that slot's photo is removed.
+  final void Function(String slot, PickedPhoto? photo) onPhotoChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Builder(
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              SvgPicture.asset('assets/icons/camera.svg', width: 20, height: 20),
-              const SizedBox(width: AppSpacing.xs),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SvgPicture.asset('assets/icons/camera.svg', width: 20, height: 20),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                'Fotos de tu vehículo',
+                style: AppTypography.itemTitle.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            for (final slot in const ['Frente', 'Lateral', 'Esp. de carga'])
               Expanded(
-                child: Text(
-                  'Fotos de tu vehículo',
-                  style: AppTypography.itemTitle.copyWith(
-                    fontWeight: FontWeight.bold,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: slot == 'Esp. de carga' ? 0 : AppSpacing.sm,
+                  ),
+                  child: PhotoPickerField(
+                    label: slot,
+                    onChanged: (photo) => onPhotoChanged(slot, photo),
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              for (final slot in const ['Frente', 'Lateral', 'Esp. de carga'])
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: slot == 'Esp. de carga' ? 0 : AppSpacing.sm,
-                    ),
-                    child: _VehiclePhotoSlot(
-                      label: slot,
-                      onTap: () => _handleUpload(context, slot),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'También podés elegir desde tu galería',
-            style: AppTypography.vehicleLabel,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Square dashed-accent upload slot used by the three vehicle-photo cells
-/// ("Frente", "Lateral", "Esp. de carga").
-class _VehiclePhotoSlot extends StatelessWidget {
-  const _VehiclePhotoSlot({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      child: CustomPaint(
-        painter: const DashedBorderPainter(
-          color: AppColors.accent,
-          radius: AppRadius.xl,
+          ],
         ),
-        child: Container(
-          height: 128,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.iconSurface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: SvgPicture.asset(
-                  'assets/icons/camera.svg',
-                  width: 20,
-                  height: 20,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                '+ Subir',
-                style: AppTypography.badgeLabel.copyWith(fontSize: 12),
-              ),
-              Text(
-                label,
-                style: AppTypography.featureLabel,
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'También podés elegir desde tu galería',
+          style: AppTypography.vehicleLabel,
+          textAlign: TextAlign.center,
         ),
-      ),
+      ],
     );
   }
 }
