@@ -30,7 +30,9 @@ class MyOffer {
 
   factory MyOffer.fromJson(Map<String, dynamic> json) {
     final solicitud = json['solicitudes'] as Map<String, dynamic>;
-    final servicios = json['servicios'] as List;
+    // "servicios" is embedded through a unique foreign key: Postgrest treats
+    // it as a to-one relation (an object or null), not a list.
+    final servicio = json['servicios'] as Map<String, dynamic>?;
     return MyOffer(
       id: json['id'] as String,
       solicitudId: json['solicitud_id'] as String,
@@ -44,8 +46,7 @@ class MyOffer {
       loAntesPosible: solicitud['lo_antes_posible'] as bool,
       precio: json['precio'] as int,
       estado: OfferStatus.parse(json['estado'] as String),
-      servicioFinalizado: servicios.isNotEmpty &&
-          (servicios.first as Map<String, dynamic>)['estado'] == 'finalizado',
+      servicioFinalizado: servicio?['estado'] == 'finalizado',
       creadoEn: DateTime.parse(json['creado_en'] as String),
     );
   }

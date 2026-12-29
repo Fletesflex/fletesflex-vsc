@@ -66,7 +66,9 @@ class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
     return request;
   }
 
-  void _retry() => setState(() => _future = _load(_id!));
+  void _retry() => setState(() {
+        _future = _load(_id!);
+      });
 
   bool get _allChecked =>
       _requirements.isNotEmpty && _requirements.values.every((v) => v);

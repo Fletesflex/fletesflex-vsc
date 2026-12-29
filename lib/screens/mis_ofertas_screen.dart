@@ -50,7 +50,9 @@ class _MisOfertasScreenState extends State<MisOfertasScreen> {
   late Future<List<MyOffer>> _future = MisOfertasService.mias();
   OfferStatusTab? _tab;
 
-  void _retry() => setState(() => _future = MisOfertasService.mias());
+  void _retry() => setState(() {
+        _future = MisOfertasService.mias();
+      });
 
   Future<void> _retirar(MyOffer offer) async {
     final confirmed = await showDialog<bool>(
