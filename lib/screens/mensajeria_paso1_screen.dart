@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
+import '../models/service_type.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
@@ -24,7 +26,11 @@ class _MensajeriaPaso1ScreenState extends State<MensajeriaPaso1Screen> {
   final _pickupReference = TextEditingController();
   final _deliveryAddress = TextEditingController();
   final _deliveryReference = TextEditingController();
+  final _pickupZone = TextEditingController();
+  final _deliveryZone = TextEditingController();
   var _timing = _DeliveryTiming.now;
+  DateTime? _date;
+  TimeSlot? _slot;
 
   @override
   void dispose() {
@@ -32,12 +38,42 @@ class _MensajeriaPaso1ScreenState extends State<MensajeriaPaso1Screen> {
     _pickupReference.dispose();
     _deliveryAddress.dispose();
     _deliveryReference.dispose();
+    _pickupZone.dispose();
+    _deliveryZone.dispose();
     super.dispose();
   }
 
-  void _handleNext(BuildContext context) {
-    // TODO: validate the addresses and timing before continuing.
-    Navigator.of(context).pushNamed(AppRoutes.mensajeriaPaso2);
+  void _handleNext() {
+    final pickup = RequestAddress(
+      zone: _pickupZone.text.trim(),
+      street: _pickupAddress.text.trim(),
+      detail: _pickupReference.text.trim(),
+    );
+    final delivery = RequestAddress(
+      zone: _deliveryZone.text.trim(),
+      street: _deliveryAddress.text.trim(),
+      detail: _deliveryReference.text.trim(),
+    );
+    final scheduled = _timing == _DeliveryTiming.scheduled;
+    final problem = pickup.problem('retiro') ??
+        delivery.problem('entrega') ??
+        (scheduled && (_date == null || _slot == null)
+            ? 'Elegí la fecha y el horario.'
+            : null);
+    if (problem != null) {
+      showFormMessage(context, problem);
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRoutes.mensajeriaPaso2,
+      arguments: RequestDraft(
+        type: ServiceType.mensajeria,
+        origin: pickup,
+        destination: delivery,
+        date: scheduled ? _date : null,
+        slot: scheduled ? _slot : null,
+      ),
+    );
   }
 
   @override
@@ -68,10 +104,18 @@ class _MensajeriaPaso1ScreenState extends State<MensajeriaPaso1Screen> {
               label: 'DIRECCIÓN',
               child: FormTextField(
                 controller: _pickupAddress,
-                hintText: 'Ej: Av. Córdoba 1234, CABA',
+                hintText: 'Ej: Av. Córdoba 1234',
                 leadingIconAsset: 'assets/icons/map_pin.svg',
                 fillColor: AppColors.background,
                 keyboardType: TextInputType.streetAddress,
+              ),
+            ),
+            LabeledField(
+              label: 'BARRIO O LOCALIDAD',
+              child: FormTextField(
+                controller: _pickupZone,
+                hintText: 'Ej: Palermo',
+                fillColor: AppColors.background,
               ),
             ),
             LabeledField(
@@ -106,10 +150,18 @@ class _MensajeriaPaso1ScreenState extends State<MensajeriaPaso1Screen> {
               label: 'DIRECCIÓN',
               child: FormTextField(
                 controller: _deliveryAddress,
-                hintText: 'Ej: Av. Libertador 5678, Vicente López',
+                hintText: 'Ej: Av. Libertador 5678',
                 leadingIconAsset: 'assets/icons/flag_triangle_right.svg',
                 fillColor: AppColors.background,
                 keyboardType: TextInputType.streetAddress,
+              ),
+            ),
+            LabeledField(
+              label: 'BARRIO O LOCALIDAD',
+              child: FormTextField(
+                controller: _deliveryZone,
+                hintText: 'Ej: Palermo',
+                fillColor: AppColors.background,
               ),
             ),
             LabeledField(
@@ -153,10 +205,17 @@ class _MensajeriaPaso1ScreenState extends State<MensajeriaPaso1Screen> {
                 ),
               ],
             ),
+            if (_timing == _DeliveryTiming.scheduled)
+              ScheduleFields(
+                date: _date,
+                slot: _slot,
+                onDateChanged: (date) => setState(() => _date = date),
+                onSlotChanged: (slot) => setState(() => _slot = slot),
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.sectionGap),
-        PillButton(label: 'Siguiente', onPressed: () => _handleNext(context)),
+        PillButton(label: 'Siguiente', onPressed: _handleNext),
       ],
     );
   }

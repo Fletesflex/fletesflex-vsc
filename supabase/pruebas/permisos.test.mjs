@@ -84,7 +84,7 @@ test('todas las tablas tienen RLS y al menos una política', async () => {
 test('sin sesión no se lee ninguna tabla ni se usan funciones', async () => {
   const { rows } = await db.query(
     `select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`);
-  assert.equal(rows.length, 17);
+  assert.equal(rows.length, 18);
   for (const { relname } of rows) await denied(null, `select * from public.${relname}`);
   await denied(null, 'select * from public.mi_vehiculo()');
 });
@@ -226,4 +226,79 @@ test('archivos: cada uno en su carpeta', async () => {
   await as(CARLOS, put('servicios', SERVICIO));
   await denied(JORGE, put('servicios', SERVICIO));
   assert.equal(await count(LUCIA, `storage.objects where bucket_id = 'servicios'`), 1);
+});
+
+// El mismo ejemplo lo usa test/request_draft_test.dart: garantiza que la app manda
+// justo lo que la base espera.
+const example = () => {
+  const data = JSON.parse(read('solicitud_ejemplo.json'));
+  const nextWeek = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  return { ...data, fecha: nextWeek };
+};
+const publish = async (user, changes = {}) => {
+  const json = JSON.stringify({ ...example(), ...changes }).replaceAll("'", "''");
+  return (await as(user, `select public.publicar_solicitud('${json}') as id`)).rows[0].id;
+};
+const rejects = (promise, code) => assert.rejects(promise, new RegExp(code));
+
+test('publicar guarda la solicitud, el precio de la base y las direcciones', async () => {
+  const price = (await as(PREVIO,
+    `select public.cotizar_solicitud('mudanza', '{ayudantes,escalera}') as p`)).rows[0].p;
+  assert.equal(price, example().precio_visto);
+  const id = await publish(PREVIO);
+  const row = (await as(PREVIO, `select * from public.solicitudes where id = '${id}'`)).rows[0];
+  assert.equal(row.precio, price);
+  assert.equal(row.estado, 'publicada');
+  assert.equal(row.solicitante_id, PREVIO);
+  assert.equal(row.detalle.objetos[0].nombre, 'Heladera');
+  const visible = JSON.stringify(row);
+  assert.ok(!visible.includes('Santa Fe') && !visible.includes('Rivadavia'));
+  assert.equal(await count(PREVIO, `public.solicitud_direcciones where solicitud_id = '${id}'`), 1);
+  assert.equal(await count(CARLOS, `public.solicitudes where id = '${id}'`), 1);
+  assert.equal(await count(CARLOS, `public.solicitud_direcciones where solicitud_id = '${id}'`), 0);
+});
+
+test('publicar rechaza precios adulterados y datos inválidos', async () => {
+  await rejects(publish(PREVIO, { precio_visto: 1 }), 'precio_cambio');
+  await rejects(publish(PREVIO, { precio_visto: null }), 'precio_cambio');
+  await rejects(publish(PREVIO, { fecha: '2020-01-01' }), 'fecha_invalida');
+  await rejects(publish(PREVIO, { fecha: null }), 'fecha_invalida');
+  await rejects(publish(PREVIO, { franja: 'x' }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { tipo: 'otro' }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { tipo: null, necesidades: [] }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { tipo: 'flete' }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { necesidades: ['gratis'] }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { origen: '' }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { destino_zona: ' ' }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { lo_antes_posible: true }), 'datos_invalidos');
+  await rejects(publish(PREVIO, { detalle: { x: 'a'.repeat(9000) } }), 'datos_invalidos');
+  await denied(null, `select public.publicar_solicitud('{}')`);
+  await denied(PREVIO, `select private.calcular_precio('flete', '{}')`);
+  await denied(PREVIO, `update public.tarifas set monto = 1`);
+});
+
+test('la mensajería puede pedirse lo antes posible, sin fecha', async () => {
+  const id = await publish(PREVIO, { tipo: 'mensajeria', necesidades: [],
+    lo_antes_posible: true, fecha: null, franja: null, precio_visto: 12000 });
+  assert.equal(await count(PREVIO, `public.solicitudes where id = '${id}' and fecha is null`), 1);
+});
+
+test('cancelar: solo el dueño y solo si está publicada', async () => {
+  const id = await publish(PREVIO);
+  await db.exec(`insert into public.ofertas (solicitud_id, transportista_id, precio)
+    values ('${id}', '${CARLOS}', 1)`);
+  const cancel = `select public.cancelar_solicitud('${id}')`;
+  await rejects(as(LUCIA, cancel), 'no_se_puede_cancelar');
+  await as(PREVIO, cancel);
+  assert.equal(await count(CARLOS, `public.ofertas where solicitud_id = '${id}' and estado = 'rechazada'`), 1);
+  await rejects(as(PREVIO, cancel), 'no_se_puede_cancelar');
+  await rejects(as(LUCIA, `select public.cancelar_solicitud('${ASIGNADA}')`), 'no_se_puede_cancelar');
+});
+
+test('no se pueden acumular más de 10 solicitudes publicadas', async () => {
+  for (let i = await count(PREVIO, `public.solicitudes
+    where solicitante_id = '${PREVIO}' and estado = 'publicada'`); i < 10; i++) {
+    await publish(PREVIO);
+  }
+  await rejects(publish(PREVIO), 'demasiadas_solicitudes');
 });

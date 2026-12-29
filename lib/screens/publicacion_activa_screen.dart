@@ -45,8 +45,8 @@ class PublicacionActivaScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Tu mudanza ya es visible para los fleteros y transportistas '
-                'disponibles en CABA. En instantes empezarás a recibir '
-                'ofertas.',
+                'disponibles en tu zona. En breve vas a ver quiénes se '
+                'ofrecen.',
                 style: AppTypography.body,
                 textAlign: TextAlign.center,
               ),

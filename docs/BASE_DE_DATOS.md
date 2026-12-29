@@ -76,7 +76,8 @@ a estas funciones, que controlan quién es el usuario (`auth.uid()`) y si el pas
 
 | Función | Quién la llama | La hace | Qué hace |
 |---|---|---|---|
-| `publicar_solicitud(datos jsonb)` | Solicitante | L2 | Calcula el precio, y guarda la solicitud y las direcciones |
+| `cotizar_solicitud(tipo, necesidades)` | Solicitante | L2 | Devuelve el precio según la tabla `tarifas` |
+| `publicar_solicitud(datos jsonb)` | Solicitante | L2 | Calcula el precio, y guarda la solicitud y las direcciones. Falla si no coincide con `precio_visto` |
 | `cancelar_solicitud(solicitud_id)` | Su dueño | L2 | Solo si está `publicada` |
 | `enviar_oferta(solicitud_id, llegada, nota)` | Transportista aprobado | T4 | Copia el precio de la solicitud; no permite ofertar en una propia |
 | `retirar_oferta(oferta_id)` | Su autor | T4 | Solo si está `pendiente` |
@@ -85,6 +86,19 @@ a estas funciones, que controlan quién es el usuario (`auth.uid()`) y si el pas
 | `avanzar_servicio(servicio_id)` | Transportista del servicio | T5 | `confirmado` → `en_camino` → `en_curso` → `finalizado`, sin saltear pasos |
 | `cancelar_servicio(servicio_id, motivo, comentario)` | Cualquiera de las dos partes | L5 | Solo antes de `en_curso` |
 | `calificar(servicio_id, estrellas, etiquetas, comentario)` | Cualquiera de las dos partes | L7 | Solo si está `finalizado`; actualiza el promedio |
+
+`tarifas` (`concepto`, `monto`) tiene los precios: `base_<tipo>` y `extra_<necesidad>`. Los
+usuarios la leen; los montos se cambian desde el Table Editor.
+
+El formato de `datos` está en `supabase/pruebas/solicitud_ejemplo.json`. Queda así en
+`solicitudes`, que es lo que ve el transportista:
+
+- `franja`: `manana`, `tarde` o `noche`. `necesidades`: `ayudantes`, `escalera`, `sogas`
+  (solo mudanza).
+- `detalle` en mudanza y flete: `{ objetos: [{ nombre, tamano, cantidad }] }`, con `tamano`
+  `chico`, `mediano` o `grande`.
+- `detalle` en mensajería: `{ paquete, peso_kg, instrucciones }`, con `paquete`
+  `documentos`, `cajaChica`, `bolsaMochila` u `otro`.
 
 Las funciones con `security definer` llevan `set search_path = ''`, verifican
 `auth.uid()` y no se pueden ejecutar sin sesión.

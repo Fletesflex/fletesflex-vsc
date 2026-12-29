@@ -1,22 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
-
-/// An object the user wants transported on a "Flete" request.
-class FleteItem {
-  const FleteItem({
-    required this.photoAsset,
-    required this.name,
-    required this.detail,
-  });
-
-  final String photoAsset;
-  final String name;
-  final String detail;
-}
+import 'request_flow.dart';
 
 /// Step 2 of the "Flete" request form (cargo inventory), implemented from
 /// the Figma "flete-paso-2-inventario" design (file neRKyJz313WM7CEdoZdgGl,
@@ -28,28 +17,28 @@ class FletePaso2Screen extends StatefulWidget {
   State<FletePaso2Screen> createState() => _FletePaso2ScreenState();
 }
 
-class _FletePaso2ScreenState extends State<FletePaso2Screen> {
-  // TODO: replace the sample cargo with items the user adds.
-  final List<FleteItem> _items = [
-    const FleteItem(
-      photoAsset: 'assets/images/photo_fridge.png',
-      name: 'Heladera No Frost',
-      detail: 'Grande (70 × 60 × 170 cm)',
-    ),
-    const FleteItem(
-      photoAsset: 'assets/images/photo_sofa.png',
-      name: 'Sillón 3 cuerpos',
-      detail: 'Mediano (200 × 90 × 85 cm)',
-    ),
-  ];
+class _FletePaso2ScreenState extends State<FletePaso2Screen>
+    with RequestStep {
+  final List<CargoItem> _items = [];
 
-  void _handleAddItem() {
-    // TODO: open the "add object" flow.
+  Future<void> _handleAddItem() async {
+    if (_items.length >= CargoItem.maxItems) {
+      showFormMessage(context, 'Llegaste al máximo de objetos.');
+      return;
+    }
+    final item = await addCargoItem(context);
+    if (item != null && mounted) setState(() => _items.add(item));
   }
 
-  void _handleNext(BuildContext context) {
-    // TODO: validate the cargo list before continuing.
-    Navigator.of(context).pushNamed(AppRoutes.fleteConfirmacion);
+  void _handleNext() {
+    if (_items.isEmpty) {
+      showFormMessage(context, 'Agregá al menos un objeto.');
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRoutes.fleteConfirmacion,
+      arguments: draft?.copyWith(items: List.of(_items)),
+    );
   }
 
   @override
@@ -88,27 +77,26 @@ class _FletePaso2ScreenState extends State<FletePaso2Screen> {
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         Text(
-          'Con esta info calculamos el vehículo que necesitás y el precio '
-          'del flete.',
+          'Con esta info los transportistas saben qué vehículo necesitás.',
           style: AppTypography.cardDescription,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         PillButton(
           label: 'Siguiente',
-          onPressed: () => _handleNext(context),
+          onPressed: _handleNext,
         ),
       ],
     );
   }
 }
 
-/// White rounded card showing a cargo photo, name/size, and a delete
+/// White rounded card showing a cargo item's name/size and a delete
 /// button (one row in the "¿Qué necesitás trasladar?" list).
 class _InventoryCard extends StatelessWidget {
   const _InventoryCard({required this.item, required this.onRemove});
 
-  final FleteItem item;
+  final CargoItem item;
   final VoidCallback onRemove;
 
   @override
@@ -121,13 +109,18 @@ class _InventoryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Image.asset(
-              item.photoAsset,
-              width: 56,
-              height: 56,
-              fit: BoxFit.cover,
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.iconSurface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: SvgPicture.asset(
+              'assets/icons/box.svg',
+              width: 24,
+              height: 24,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -137,7 +130,10 @@ class _InventoryCard extends StatelessWidget {
               children: [
                 Text(item.name, style: AppTypography.userName),
                 const SizedBox(height: AppSpacing.xxs),
-                Text(item.detail, style: AppTypography.itemSubtitle),
+                Text(
+                  '${item.size.label} · Cantidad: ${item.quantity}',
+                  style: AppTypography.itemSubtitle,
+                ),
               ],
             ),
           ),

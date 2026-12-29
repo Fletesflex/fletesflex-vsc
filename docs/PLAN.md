@@ -49,11 +49,15 @@ L1 y T1 se hacen en paralelo. **L1 desbloquea casi todo lo demás: va primero.**
 | **L3 · Ver ofertas y elegir** | **T3 · Ver solicitudes** |
 | | **T4 · Ofrecerse** |
 
-- [ ] **L2 · Publicar una solicitud.** Primero mudanza; después flete y mensajería, con el
+- [x] **L2 · Publicar una solicitud.** Primero mudanza; después flete y mensajería, con el
   mismo servicio. Los pasos juntan los datos, el resumen los muestra y "Confirmar" guarda.
   *Pantallas:* `formulario_paso1/2`, `resumen_precio`, `publicacion_activa`, `flete_*`,
   `mensajeria_*`, `home`.
   *Listo cuando:* la solicitud queda en Supabase y el precio lo calculó la base.
+  *Faltan:* los montos definitivos (D2; hoy son provisorios, en la tabla `tarifas`).
+- [ ] **L2b · Fotos y paradas de la solicitud.** Subir fotos con el componente de T1 (se
+  ocultaron los botones hasta entonces). Las paradas intermedias se ocultaron: la base
+  todavía no las guarda.
 - [ ] **T2 · Verificación y vehículo.** DNI, selfie, cédula, seguro y VTV al bucket privado,
   datos del vehículo, y estado real de cada documento. Quitar la aprobación automática.
   *Pantallas:* `verificacion_*`, `captura_dni_*`, `prueba_de_vida_selfie`,
