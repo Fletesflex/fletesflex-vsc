@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
+import '../models/service_type.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
@@ -21,6 +23,12 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
   final _originFloor = TextEditingController();
   final _destinationAddress = TextEditingController();
   final _destinationFloor = TextEditingController();
+  final _originZone = TextEditingController();
+  final _destinationZone = TextEditingController();
+  PropertyType? _originType;
+  PropertyType? _destinationType;
+  DateTime? _date;
+  TimeSlot? _slot;
 
   @override
   void dispose() {
@@ -28,32 +36,72 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
     _originFloor.dispose();
     _destinationAddress.dispose();
     _destinationFloor.dispose();
+    _originZone.dispose();
+    _destinationZone.dispose();
     super.dispose();
   }
 
-  void _handleOriginTypeTap() {
-    // TODO: open the property-type picker for the pickup address.
+  Future<PropertyType?> _pickType(PropertyType? current) => pickOption(
+        context,
+        {for (final type in PropertyType.values) type: type.label},
+        current,
+      );
+
+  Future<void> _handleOriginTypeTap() async {
+    final type = await _pickType(_originType);
+    if (type != null && mounted) setState(() => _originType = type);
   }
 
-  void _handleDestinationTypeTap() {
-    // TODO: open the property-type picker for the delivery address.
+  Future<void> _handleDestinationTypeTap() async {
+    final type = await _pickType(_destinationType);
+    if (type != null && mounted) setState(() => _destinationType = type);
   }
 
-  void _handlePickDate() {
-    // TODO: open the date picker.
-  }
-
-  void _handlePickTime() {
-    // TODO: open the time-slot picker.
-  }
-
-  void _handleAddStop() {
-    // TODO: add an intermediate stop.
-  }
+  RequestAddress _address(
+    TextEditingController street,
+    TextEditingController zone,
+    TextEditingController floor,
+    PropertyType? type,
+  ) =>
+      RequestAddress(
+        zone: zone.text.trim(),
+        street: street.text.trim(),
+        detail: [
+          if (type != null) type.label,
+          if (floor.text.trim().isNotEmpty) floor.text.trim(),
+        ].join(', '),
+      );
 
   void _handleNext() {
-    // TODO: validate the addresses and schedule before continuing.
-    Navigator.of(context).pushNamed(AppRoutes.fletePaso2);
+    final origin =
+        _address(_originAddress, _originZone, _originFloor, _originType);
+    final destination = _address(
+      _destinationAddress,
+      _destinationZone,
+      _destinationFloor,
+      _destinationType,
+    );
+    final problem = origin.problem('retiro') ??
+        (_originType == null ? 'Elegí el tipo de domicilio de retiro.' : null) ??
+        destination.problem('entrega') ??
+        (_destinationType == null
+            ? 'Elegí el tipo de domicilio de entrega.'
+            : null) ??
+        (_date == null || _slot == null ? 'Elegí la fecha y el horario.' : null);
+    if (problem != null) {
+      showFormMessage(context, problem);
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRoutes.fletePaso2,
+      arguments: RequestDraft(
+        type: ServiceType.flete,
+        origin: origin,
+        destination: destination,
+        date: _date,
+        slot: _slot,
+      ),
+    );
   }
 
   @override
@@ -88,16 +136,24 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
                 keyboardType: TextInputType.streetAddress,
               ),
             ),
+            LabeledField(
+              label: 'BARRIO O LOCALIDAD',
+              child: FormTextField(
+                controller: _originZone,
+                hintText: 'Ej: Palermo',
+                fillColor: AppColors.background,
+              ),
+            ),
             Row(
               children: [
                 Expanded(
                   child: LabeledField(
                     label: 'TIPO DE DOMICILIO',
-                    child: FormTextField(
+                    child: PickerField(
                       hintText: 'Casa / Depto',
+                      value: _originType?.label,
                       fillColor: AppColors.background,
                       trailingIconAsset: 'assets/icons/chevron_down.svg',
-                      readOnly: true,
                       onTap: _handleOriginTypeTap,
                     ),
                   ),
@@ -136,16 +192,24 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
                 keyboardType: TextInputType.streetAddress,
               ),
             ),
+            LabeledField(
+              label: 'BARRIO O LOCALIDAD',
+              child: FormTextField(
+                controller: _destinationZone,
+                hintText: 'Ej: Palermo',
+                fillColor: AppColors.background,
+              ),
+            ),
             Row(
               children: [
                 Expanded(
                   child: LabeledField(
                     label: 'TIPO DE DOMICILIO',
-                    child: FormTextField(
+                    child: PickerField(
                       hintText: 'Casa / Depto',
+                      value: _destinationType?.label,
                       fillColor: AppColors.background,
                       trailingIconAsset: 'assets/icons/chevron_down.svg',
-                      readOnly: true,
                       onTap: _handleDestinationTypeTap,
                     ),
                   ),
@@ -166,8 +230,6 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
           ],
         ),
         const SizedBox(height: AppSpacing.sectionGap),
-        _AddStopRow(onTap: _handleAddStop),
-        const SizedBox(height: AppSpacing.sectionGap),
         FormSectionCard(
           icon: SvgPicture.asset(
             'assets/icons/icon_bg_calendar.svg',
@@ -176,66 +238,17 @@ class _FletePaso1ScreenState extends State<FletePaso1Screen> {
           ),
           title: 'Fecha y horario',
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: LabeledField(
-                    label: 'FECHA',
-                    child: FormTextField(
-                      hintText: 'Elegí la fecha',
-                      leadingIconAsset: 'assets/icons/calendar_sm.svg',
-                      fillColor: AppColors.background,
-                      readOnly: true,
-                      onTap: _handlePickDate,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: LabeledField(
-                    label: 'HORARIO ESTIMADO',
-                    child: FormTextField(
-                      hintText: 'Horario estimado',
-                      leadingIconAsset: 'assets/icons/clock.svg',
-                      fillColor: AppColors.background,
-                      readOnly: true,
-                      onTap: _handlePickTime,
-                    ),
-                  ),
-                ),
-              ],
+            ScheduleFields(
+              date: _date,
+              slot: _slot,
+              onDateChanged: (date) => setState(() => _date = date),
+              onSlotChanged: (slot) => setState(() => _slot = slot),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         PillButton(label: 'Siguiente', onPressed: _handleNext),
       ],
-    );
-  }
-}
-
-/// Left-aligned "+ Agregar parada intermedia" trigger.
-class _AddStopRow extends StatelessWidget {
-  const _AddStopRow({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SvgPicture.asset('assets/icons/plus.svg', width: 16, height: 16),
-            const SizedBox(width: AppSpacing.xs),
-            Text('Agregar parada intermedia', style: AppTypography.textAction),
-          ],
-        ),
-      ),
     );
   }
 }

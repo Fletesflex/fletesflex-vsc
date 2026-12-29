@@ -4,16 +4,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
+import 'request_flow.dart';
 
 /// "Flete published" confirmation, implemented from the Figma
 /// "flete-publicado" design (file neRKyJz313WM7CEdoZdgGl, node 44:147).
 class FletePublicadoScreen extends StatelessWidget {
   const FletePublicadoScreen({super.key});
-
-  void _handleGoHome(BuildContext context) {
-    // TODO: navigate back to the requester home / root route.
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +35,7 @@ class FletePublicadoScreen extends StatelessWidget {
           TextLinkButton(
             label: 'Volver al inicio',
             color: AppColors.textPrimary,
-            onPressed: () => _handleGoHome(context),
+            onPressed: () => goToRequesterHome(context),
           ),
         ],
       ),
@@ -55,7 +51,7 @@ class FletePublicadoScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Tu solicitud ya es visible para los transportistas disponibles '
-          'en tu zona. En breve vas a empezar a recibir cotizaciones.',
+          'en tu zona. En breve vas a ver quiénes se ofrecen.',
           style: AppTypography.body,
           textAlign: TextAlign.center,
         ),

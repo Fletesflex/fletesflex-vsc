@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
-
-/// What kind of package the sender is shipping.
-enum _PackageType { documentos, cajaChica, bolsaMochila, otro }
+import 'request_flow.dart';
 
 /// Step 2 of the "Mensajería" request form (package details), implemented
 /// from the Figma "mensajeria-paso-2-paquete" design (file
@@ -18,9 +17,10 @@ class MensajeriaPaso2Screen extends StatefulWidget {
   State<MensajeriaPaso2Screen> createState() => _MensajeriaPaso2ScreenState();
 }
 
-class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
+class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen>
+    with RequestStep {
   final _instructions = TextEditingController();
-  var _packageType = _PackageType.cajaChica;
+  var _packageType = PackageType.cajaChica;
   var _weightKg = 5.0;
 
   @override
@@ -29,13 +29,22 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
     super.dispose();
   }
 
-  void _handlePhoto() {
-    // TODO: open the camera/gallery picker for the package photo.
-  }
-
   void _handleNext() {
-    // TODO: validate the package details before continuing.
-    Navigator.of(context).pushNamed(AppRoutes.mensajeriaConfirmacion);
+    final instructions = _instructions.text.trim();
+    if (instructions.length > PackageDetails.maxInstructionsLength) {
+      showFormMessage(context, 'Acortá un poco las instrucciones.');
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRoutes.mensajeriaConfirmacion,
+      arguments: draft?.copyWith(
+        package: PackageDetails(
+          type: _packageType,
+          weightKg: _weightKg.round(),
+          instructions: instructions,
+        ),
+      ),
+    );
   }
 
   @override
@@ -60,9 +69,9 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
               child: _PackageTypeCard(
                 iconAsset: 'assets/icons/mail.svg',
                 label: 'Documentos / sobre',
-                selected: _packageType == _PackageType.documentos,
+                selected: _packageType == PackageType.documentos,
                 onTap: () =>
-                    setState(() => _packageType = _PackageType.documentos),
+                    setState(() => _packageType = PackageType.documentos),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -70,9 +79,9 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
               child: _PackageTypeCard(
                 iconAsset: 'assets/icons/box.svg',
                 label: 'Caja chica',
-                selected: _packageType == _PackageType.cajaChica,
+                selected: _packageType == PackageType.cajaChica,
                 onTap: () =>
-                    setState(() => _packageType = _PackageType.cajaChica),
+                    setState(() => _packageType = PackageType.cajaChica),
               ),
             ),
           ],
@@ -84,9 +93,9 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
               child: _PackageTypeCard(
                 iconAsset: 'assets/icons/backpack.svg',
                 label: 'Bolsa / mochila',
-                selected: _packageType == _PackageType.bolsaMochila,
+                selected: _packageType == PackageType.bolsaMochila,
                 onTap: () =>
-                    setState(() => _packageType = _PackageType.bolsaMochila),
+                    setState(() => _packageType = PackageType.bolsaMochila),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -94,8 +103,8 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
               child: _PackageTypeCard(
                 iconAsset: 'assets/icons/circle_question_mark.svg',
                 label: 'Otro',
-                selected: _packageType == _PackageType.otro,
-                onTap: () => setState(() => _packageType = _PackageType.otro),
+                selected: _packageType == PackageType.otro,
+                onTap: () => setState(() => _packageType = PackageType.otro),
               ),
             ),
           ],
@@ -125,21 +134,6 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen> {
         _WeightSlider(
           value: _weightKg,
           onChanged: (value) => setState(() => _weightKg = value),
-        ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        Text(
-          'SACALE UNA FOTO AL PAQUETE (OPCIONAL)',
-          style: AppTypography.caps,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        UploadDropZone(
-          title: 'Subir o tomar foto',
-          titleStyle: AppTypography.textAction,
-          iconAsset: 'assets/icons/camera_dark.svg',
-          iconSize: 24,
-          borderColor: AppColors.accent,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          onTap: _handlePhoto,
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         Text('INSTRUCCIONES ESPECIALES (OPCIONAL)', style: AppTypography.caps),

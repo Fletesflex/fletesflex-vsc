@@ -1,18 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
+import '../models/service_type.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
-
-/// Kind of property at an address; drives whether floor/apartment fields
-/// are shown.
-enum PropertyType { casa, departamento }
-
-const _propertyTypeLabels = {
-  PropertyType.casa: 'Casa',
-  PropertyType.departamento: 'Departamento',
-};
 
 /// Step 1 of the "Mudanza" request form (origin and destination addresses),
 /// implemented from the Figma "formulario-paso-1" design
@@ -26,13 +18,7 @@ class FormularioPaso1Screen extends StatefulWidget {
 }
 
 class _FormularioPaso1ScreenState extends State<FormularioPaso1Screen> {
-  // TODO: replace the sample origin with the user's saved/current address.
-  final _origin = _AddressFields(
-    address: 'Av. Santa Fe 2345, Palermo, CABA',
-    floor: '4',
-    apartment: 'B',
-    type: PropertyType.departamento,
-  );
+  final _origin = _AddressFields();
   final _destination = _AddressFields();
 
   @override
@@ -42,13 +28,27 @@ class _FormularioPaso1ScreenState extends State<FormularioPaso1Screen> {
     super.dispose();
   }
 
-  void _handleAddStop() {
-    // TODO: add an intermediate stop.
-  }
-
   void _handleNext() {
-    // TODO: validate the addresses before continuing.
-    Navigator.of(context).pushNamed(AppRoutes.formularioPaso2);
+    final origin = _origin.toAddress();
+    final destination = _destination.toAddress();
+    final problem = origin.problem('origen') ??
+        (_origin.type == null ? 'Elegí si el origen es casa o depto.' : null) ??
+        destination.problem('destino') ??
+        (_destination.type == null
+            ? 'Elegí si el destino es casa o depto.'
+            : null);
+    if (problem != null) {
+      showFormMessage(context, problem);
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRoutes.formularioPaso2,
+      arguments: RequestDraft(
+        type: ServiceType.mudanza,
+        origin: origin,
+        destination: destination,
+      ),
+    );
   }
 
   @override
@@ -77,8 +77,6 @@ class _FormularioPaso1ScreenState extends State<FormularioPaso1Screen> {
           fields: _destination,
           onTypeChanged: (type) => setState(() => _destination.type = type),
         ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        _AddStopButton(onTap: _handleAddStop),
       ],
     );
   }
@@ -86,22 +84,31 @@ class _FormularioPaso1ScreenState extends State<FormularioPaso1Screen> {
 
 /// Controllers + selected property type for one address.
 class _AddressFields {
-  _AddressFields({
-    String? address,
-    String? floor,
-    String? apartment,
-    this.type,
-  })  : address = TextEditingController(text: address),
-        floor = TextEditingController(text: floor),
-        apartment = TextEditingController(text: apartment);
-
-  final TextEditingController address;
-  final TextEditingController floor;
-  final TextEditingController apartment;
+  final address = TextEditingController();
+  final zone = TextEditingController();
+  final floor = TextEditingController();
+  final apartment = TextEditingController();
   PropertyType? type;
+
+  RequestAddress toAddress() {
+    final floorText = floor.text.trim();
+    final apartmentText = apartment.text.trim();
+    return RequestAddress(
+      zone: zone.text.trim(),
+      street: address.text.trim(),
+      detail: [
+        if (type != null) type!.label,
+        if (type == PropertyType.departamento) ...[
+          if (floorText.isNotEmpty) 'piso $floorText',
+          if (apartmentText.isNotEmpty) 'depto $apartmentText',
+        ],
+      ].join(', '),
+    );
+  }
 
   void dispose() {
     address.dispose();
+    zone.dispose();
     floor.dispose();
     apartment.dispose();
   }
@@ -144,8 +151,15 @@ class _AddressSection extends StatelessWidget {
           keyboardType: TextInputType.streetAddress,
         ),
         const SizedBox(height: AppSpacing.sm),
+        FormTextField(
+          controller: fields.zone,
+          hintText: 'Barrio o localidad (ej: Palermo)',
+        ),
+        const SizedBox(height: AppSpacing.sm),
         OptionChipGroup<PropertyType>(
-          options: _propertyTypeLabels,
+          options: {
+            for (final type in PropertyType.values) type: type.label,
+          },
           selected: fields.type,
           onChanged: onTypeChanged,
         ),
@@ -173,35 +187,6 @@ class _AddressSection extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _AddStopButton extends StatelessWidget {
-  const _AddStopButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SvgPicture.asset(
-              'assets/icons/plus_circle.svg',
-              width: 18,
-              height: 18,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text('Agregar parada intermedia', style: AppTypography.textAction),
-          ],
-        ),
-      ),
     );
   }
 }

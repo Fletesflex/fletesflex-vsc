@@ -1,40 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
+import 'request_flow.dart';
 
 /// Request summary with the suggested price, implemented from the Figma
 /// "resumen-y-precio" design (file o7nkeARTqRUSPsNBaYg2nb, node 2:234).
-class ResumenPrecioScreen extends StatelessWidget {
+class ResumenPrecioScreen extends StatefulWidget {
   const ResumenPrecioScreen({super.key});
 
-  // TODO: receive the request built in the form steps instead of samples.
-  static const _origin = 'Palermo: Av. Santa Fe 2345, Piso 4 B';
-  static const _destination = 'Caballito: Av. Rivadavia 5420, Casa';
-  static const _schedule = 'Sábado 24 de Octubre — Mañana (09-13 hs)';
-  static const _inventory = '• Sillón de 3 cuerpos (Grande) • Heladera No '
-      'Frost (Grande) • 10 x Cajas medianas embaladas';
-  static const _suggestedPrice = 145000;
+  @override
+  State<ResumenPrecioScreen> createState() => _ResumenPrecioScreenState();
+}
 
-  void _handleConfirm(BuildContext context) {
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.publicacionActiva,
-      (route) => route.settings.name == AppRoutes.home,
-    );
-  }
+class _ResumenPrecioScreenState extends State<ResumenPrecioScreen>
+    with RequestStep, RequestConfirmation {
+  @override
+  String get publishedRoute => AppRoutes.publicacionActiva;
 
   @override
   Widget build(BuildContext context) {
+    final draft = this.draft;
+    if (draft == null) return const Scaffold();
     return AppPage(
       title: 'Confirmá tu mudanza',
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           PrimaryButton(
-            label: 'Confirmar y publicar',
-            onPressed: () => _handleConfirm(context),
+            label: publishing ? 'Publicando…' : 'Confirmar y publicar',
+            onPressed: canPublish ? publish : null,
           ),
           const SizedBox(height: AppSpacing.sm),
           TextLinkButton(
@@ -48,7 +46,10 @@ class ResumenPrecioScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const RouteSummary(origin: _origin, destination: _destination),
+              RouteSummary(
+                origin: draft.origin.summary,
+                destination: draft.destination.summary,
+              ),
               const SizedBox(height: AppSpacing.md),
               const AppDivider(thin: true),
               const SizedBox(height: AppSpacing.md),
@@ -61,7 +62,10 @@ class ResumenPrecioScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
-                    child: Text(_schedule, style: AppTypography.itemTitle),
+                    child: Text(
+                      draft.scheduleLabel,
+                      style: AppTypography.itemTitle,
+                    ),
                   ),
                 ],
               ),
@@ -70,34 +74,40 @@ class ResumenPrecioScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               Text('INVENTARIO DE MUDANZA', style: AppTypography.overline),
               const SizedBox(height: AppSpacing.xs),
-              Text(_inventory, style: AppTypography.fieldValue),
-              const SizedBox(height: AppSpacing.md),
-              const AppDivider(thin: true),
-              const SizedBox(height: AppSpacing.md),
-              Text('SERVICIOS COMPLEMENTARIOS', style: AppTypography.overline),
-              const SizedBox(height: AppSpacing.xs),
-              const Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  AppTag('Necesita Ayudantes'),
-                  AppTag(
-                    'Subida por Escalera',
-                    textColor: AppColors.accentDeep,
-                  ),
-                ],
+              Text(
+                draft.items.map((item) => '• ${item.summary}').join('\n'),
+                style: AppTypography.fieldValue,
               ),
+              if (draft.extras.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                const AppDivider(thin: true),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'SERVICIOS COMPLEMENTARIOS',
+                  style: AppTypography.overline,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final extra in RequestExtra.values)
+                      if (draft.extras.contains(extra)) AppTag(extra.label),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.sectionGap),
-        const PriceBox(
-          caption: 'Precio estimado sugerido',
-          amount: _suggestedPrice,
-          helper: 'Los transportistas ofertarán en base a esta referencia.',
+        buildPrice(
+          (price) => PriceBox(
+            caption: 'Precio de tu mudanza',
+            amount: price,
+            helper: 'Precio fijo. Después elegís al transportista.',
+          ),
         ),
       ],
     );
   }
 }
-

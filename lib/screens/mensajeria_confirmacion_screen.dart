@@ -1,29 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
+import 'request_flow.dart';
 
 /// Step 3 of the "Mensajería" request form (confirmation), implemented from
 /// the Figma "mensajeria-confirmacion" design (file neRKyJz313WM7CEdoZdgGl,
 /// node 44:5), reusing the tokens in `lib/theme/`.
-class MensajeriaConfirmacionScreen extends StatelessWidget {
+class MensajeriaConfirmacionScreen extends StatefulWidget {
   const MensajeriaConfirmacionScreen({super.key});
 
-  void _handleConfirm(BuildContext context) {
-    // TODO: submit the mensajería request before navigating.
-    Navigator.of(context).pushNamed(AppRoutes.mensajeriaPublicada);
-  }
+  @override
+  State<MensajeriaConfirmacionScreen> createState() =>
+      _MensajeriaConfirmacionScreenState();
+}
 
-  void _handleEdit(BuildContext context) {
-    // TODO: return to a specific step to edit the request data.
-    Navigator.of(context).maybePop();
-  }
+class _MensajeriaConfirmacionScreenState extends State<MensajeriaConfirmacionScreen>
+    with RequestStep, RequestConfirmation {
+  @override
+  String get publishedRoute => AppRoutes.mensajeriaPublicada;
 
   @override
   Widget build(BuildContext context) {
+    final draft = this.draft;
+    if (draft == null) return const Scaffold();
     return AppPage(
       title: 'Confirmar envío',
       topBarStyle: TopBarStyle.centered,
@@ -42,22 +46,22 @@ class MensajeriaConfirmacionScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Text('Paso 3: Confirmación', style: AppTypography.textAction),
         const SizedBox(height: AppSpacing.sectionGap),
-        const _RouteCard(),
+        _RouteCard(draft: draft),
         const SizedBox(height: AppSpacing.md),
-        const _DetailsCard(),
+        _DetailsCard(draft: draft),
         const SizedBox(height: AppSpacing.md),
-        const _PriceCard(),
+        buildPrice((price) => _PriceCard(price: price)),
         const SizedBox(height: AppSpacing.sectionGap),
         PillButton(
-          label: 'Confirmar y publicar envío',
-          onPressed: () => _handleConfirm(context),
+          label: publishing ? 'Publicando…' : 'Confirmar y publicar envío',
+          onPressed: canPublish ? publish : null,
         ),
         const SizedBox(height: AppSpacing.sm),
         Center(
           child: TextLinkButton(
             label: 'Editar datos',
             color: AppColors.textPrimary,
-            onPressed: () => _handleEdit(context),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
         ),
       ],
@@ -65,10 +69,11 @@ class MensajeriaConfirmacionScreen extends StatelessWidget {
   }
 }
 
-/// "Recorrido del envío" card: pickup, delivery and estimated distance, each
-/// as an icon + muted caption + value row, separated by hairlines.
+/// "Recorrido del envío" card: pickup and delivery, each as an icon + muted caption + value row, separated by hairlines.
 class _RouteCard extends StatelessWidget {
-  const _RouteCard();
+  const _RouteCard({required this.draft});
+
+  final RequestDraft draft;
 
   @override
   Widget build(BuildContext context) {
@@ -83,27 +88,18 @@ class _RouteCard extends StatelessWidget {
         children: [
           Text('Recorrido del envío', style: AppTypography.cardHeading),
           const SizedBox(height: AppSpacing.sectionGap),
-          const _InfoRow(
+          _InfoRow(
             iconAsset: 'assets/icons/map_pin.svg',
             label: 'Retiro',
-            value: 'Av. Córdoba 1234, CABA',
+            value: draft.origin.summary,
           ),
           const SizedBox(height: AppSpacing.sm),
           const SizedBox(width: double.infinity, child: AppDivider()),
           const SizedBox(height: AppSpacing.sm),
-          const _InfoRow(
+          _InfoRow(
             iconAsset: 'assets/icons/flag_triangle_right.svg',
             label: 'Entrega',
-            value: 'Av. Libertador 5678, Vicente López',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          const SizedBox(width: double.infinity, child: AppDivider()),
-          const SizedBox(height: AppSpacing.sm),
-          const _InfoRow(
-            iconAsset: 'assets/icons/route.svg',
-            label: 'Distancia estimada',
-            value: '4,2 km',
-            valueBold: true,
+            value: draft.destination.summary,
           ),
         ],
       ),
@@ -157,7 +153,9 @@ class _InfoRow extends StatelessWidget {
 
 /// "Detalle del envío" card: package type/weight and pickup time window.
 class _DetailsCard extends StatelessWidget {
-  const _DetailsCard();
+  const _DetailsCard({required this.draft});
+
+  final RequestDraft draft;
 
   @override
   Widget build(BuildContext context) {
@@ -172,25 +170,37 @@ class _DetailsCard extends StatelessWidget {
         children: [
           Text('Detalle del envío', style: AppTypography.cardHeading),
           const SizedBox(height: AppSpacing.sectionGap),
-          const _PackageTypeRow(),
+          _PackageTypeRow(package: draft.package!),
           const SizedBox(height: AppSpacing.sm),
           const SizedBox(width: double.infinity, child: AppDivider()),
           const SizedBox(height: AppSpacing.sm),
-          const _InfoRow(
+          _InfoRow(
             iconAsset: 'assets/icons/clock.svg',
             label: 'Horario de retiro',
-            value: 'Lo antes posible',
+            value: draft.scheduleLabel,
             valueBold: true,
           ),
+          if (draft.package!.instructions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(width: double.infinity, child: AppDivider()),
+            const SizedBox(height: AppSpacing.sm),
+            _InfoRow(
+              iconAsset: 'assets/icons/info.svg',
+              label: 'Instrucciones',
+              value: draft.package!.instructions,
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Icon + "Caja chica (~5 kg)" baseline-aligned row.
+/// Icon + package type and weight, baseline-aligned row.
 class _PackageTypeRow extends StatelessWidget {
-  const _PackageTypeRow();
+  const _PackageTypeRow({required this.package});
+
+  final PackageDetails package;
 
   @override
   Widget build(BuildContext context) {
@@ -205,13 +215,13 @@ class _PackageTypeRow extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                'Caja chica',
+                package.type.label,
                 style: AppTypography.addressValue.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(width: AppSpacing.xxs),
-              Text('(~5 kg)', style: AppTypography.caption),
+              Text('(~${package.weightKg} kg)', style: AppTypography.caption),
             ],
           ),
         ),
@@ -220,10 +230,11 @@ class _PackageTypeRow extends StatelessWidget {
   }
 }
 
-/// Soft-yellow "Tarifa del envío" breakdown: base fare, distance fare and
-/// the estimated total.
+/// Soft-yellow "Tarifa del envío" card with the total.
 class _PriceCard extends StatelessWidget {
-  const _PriceCard();
+  const _PriceCard({required this.price});
+
+  final int price;
 
   @override
   Widget build(BuildContext context) {
@@ -240,20 +251,11 @@ class _PriceCard extends StatelessWidget {
         children: [
           Text('Tarifa del envío', style: AppTypography.cardHeading),
           const SizedBox(height: AppSpacing.sectionGap),
-          const _PriceLineRow(label: 'Tarifa base', amount: 2500),
-          const SizedBox(height: AppSpacing.sm),
-          const _PriceLineRow(label: 'Distancia', amount: 3360),
-          const SizedBox(height: AppSpacing.sm),
-          Opacity(
-            opacity: 0.3,
-            child: const SizedBox(width: double.infinity, child: AppDivider(thin: true)),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Total estimado', style: AppTypography.vehicleTitle),
-              Text(formatArs(5860), style: AppTypography.priceHero),
+              Text('Total', style: AppTypography.vehicleTitle),
+              Text(formatArs(price), style: AppTypography.priceHero),
             ],
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -264,25 +266,6 @@ class _PriceCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// One "label … $amount" row inside [_PriceCard].
-class _PriceLineRow extends StatelessWidget {
-  const _PriceLineRow({required this.label, required this.amount});
-
-  final String label;
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: AppTypography.fieldValue),
-        Text(formatArs(amount), style: AppTypography.priceCurrency),
-      ],
     );
   }
 }

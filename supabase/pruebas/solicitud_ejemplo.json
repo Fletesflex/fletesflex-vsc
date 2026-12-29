@@ -1,0 +1,17 @@
+{
+  "tipo": "mudanza",
+  "lo_antes_posible": false,
+  "fecha": "2027-03-10",
+  "franja": "tarde",
+  "origen_zona": "Palermo",
+  "origen": "Av. Santa Fe 2345",
+  "origen_detalle": "Departamento, piso 4, depto B",
+  "destino_zona": "Caballito",
+  "destino": "Av. Rivadavia 5420",
+  "destino_detalle": "Casa",
+  "necesidades": ["ayudantes", "escalera"],
+  "detalle": {
+    "objetos": [{ "nombre": "Heladera", "tamano": "grande", "cantidad": 1 }]
+  },
+  "precio_visto": 75000
+}

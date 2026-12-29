@@ -22,6 +22,7 @@ export 'profile_widgets.dart';
 export 'rating.dart';
 export 'rating_widgets.dart';
 export 'request_card.dart';
+export 'request_form.dart';
 export 'requester_nav_bar.dart';
 export 'route_summary.dart';
 export 'service_status_widgets.dart';

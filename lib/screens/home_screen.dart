@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
+import '../services/perfiles_service.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
@@ -49,8 +50,8 @@ class HomeScreen extends StatelessWidget {
                 CategoryCard(
                   iconAsset: 'assets/icons/home_house.svg',
                   title: 'Mudanza',
-                  description: 'Servicio completo: camión grande con '
-                      'peones/ayudantes incluidos para embalar y cargar.',
+                  description: 'Servicio completo: camión grande, y '
+                      'ayudantes para cargar si los necesitás.',
                   badgeLabel: 'Recomendado',
                   selected: true,
                   onTap: () => _handleMudanzaTap(context),
@@ -68,7 +69,7 @@ class HomeScreen extends StatelessWidget {
                   iconAsset: 'assets/icons/home_package.svg',
                   title: 'Mensajería',
                   description: 'Para objetos chicos, llaves, papeles. '
-                      'Tarifas súper económicas calculadas por km.',
+                      'Tarifas súper económicas.',
                   onTap: () => _handleMensajeriaTap(context),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -81,10 +82,17 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends StatefulWidget {
   const _Header({required this.onNotificationsTap});
 
   final VoidCallback onNotificationsTap;
+
+  @override
+  State<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends State<_Header> {
+  final Future<String> _name = PerfilesService.myName();
 
   @override
   Widget build(BuildContext context) {
@@ -103,14 +111,21 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Hola, bienvenido', style: AppTypography.greeting),
-                Text('Mateo Silva', style: AppTypography.userName),
+                FutureBuilder<String>(
+                  future: _name,
+                  builder: (context, snapshot) {
+                    final name = snapshot.data ?? '';
+                    if (name.isEmpty) return const SizedBox.shrink();
+                    return Text(name, style: AppTypography.userName);
+                  },
+                ),
               ],
             ),
           ],
         ),
         _IconButton(
           iconAsset: 'assets/icons/bell_ring.svg',
-          onTap: onNotificationsTap,
+          onTap: widget.onNotificationsTap,
         ),
       ],
     );
