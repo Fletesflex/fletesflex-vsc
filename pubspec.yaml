@@ -41,6 +41,12 @@ dependencies:
   google_fonts: ^6.2.1
   supabase_flutter: ^2.18.6
 
+  # Camera/gallery photo picking, shared by every "upload a photo" screen.
+  image_picker: ^1.2.4
+  # Shrinks a picked photo before it's shown or uploaded (pure Dart, works
+  # on web too).
+  image: ^4.15.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

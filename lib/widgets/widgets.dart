@@ -14,6 +14,7 @@ export 'document_status_card.dart';
 export 'form_text_field.dart';
 export 'offer_card.dart';
 export 'option_chip.dart';
+export 'photo_picker_field.dart';
 export 'price_box.dart';
 export 'primary_button.dart';
 export 'profile_menu_widgets.dart';
