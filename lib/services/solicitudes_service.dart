@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/request_draft.dart';
 import '../models/service_type.dart';
+import '../utils/photo_picker.dart';
 import 'auth_service.dart';
 
 /// Error whose [message] can be shown to the user as is.
@@ -21,7 +22,11 @@ abstract final class SolicitudesService {
   @visibleForTesting
   static SupabaseClient? testClient;
 
-  static SupabaseClient get _client {
+  /// Signed-in user while [testClient] is set.
+  static const testUserId = 'test-user';
+
+  /// Shared by the services of the requester side.
+  static SupabaseClient get client {
     if (testClient != null) return testClient!;
     if (AuthService.isDemo) {
       throw const RequestFailure(
@@ -31,9 +36,18 @@ abstract final class SolicitudesService {
     return Supabase.instance.client;
   }
 
+  static String get userId {
+    if (testClient != null) return testUserId;
+    final id = client.auth.currentUser?.id;
+    if (id == null) {
+      throw const RequestFailure('Tu sesión venció. Volvé a ingresar.');
+    }
+    return id;
+  }
+
   /// Price in whole ARS for a service with these [extras].
-  static Future<int> quote(ServiceType type, List<String> extras) => _guard(
-        () async => await _client.rpc<int>(
+  static Future<int> quote(ServiceType type, List<String> extras) => guard(
+        () async => await client.rpc<int>(
           'cotizar_solicitud',
           params: {'tipo': type.name, 'necesidades': extras},
         ),
@@ -41,22 +55,42 @@ abstract final class SolicitudesService {
 
   /// Publishes [draft] at the [price] the user accepted. Returns its id.
   static Future<String> publish(RequestDraft draft, {required int price}) =>
-      _guard(
-        () async => await _client.rpc<String>(
+      guard(
+        () async => await client.rpc<String>(
           'publicar_solicitud',
           params: {'datos': draft.toJson(price: price)},
         ),
       );
 
+  /// Uploads the [photos] of a request that was just published.
+  static Future<void> savePhotos(String id, List<PickedPhoto> photos) =>
+      guard(() async {
+        final bucket = client.storage.from('solicitudes');
+        final paths = [for (var i = 1; i <= photos.length; i++) '$id/$i.jpg'];
+        await Future.wait([
+          for (final (i, photo) in photos.indexed)
+            bucket.uploadBinary(
+              paths[i],
+              photo.bytes,
+              fileOptions: const FileOptions(contentType: 'image/jpeg'),
+            ),
+        ]);
+        await client.rpc<void>(
+          'guardar_fotos_solicitud',
+          params: {'solicitud_id': id, 'fotos': paths},
+        );
+      });
+
   /// Cancels a request that nobody was chosen for yet.
-  static Future<void> cancel(String id) => _guard(
-        () async => await _client.rpc<void>(
+  static Future<void> cancel(String id) => guard(
+        () async => await client.rpc<void>(
           'cancelar_solicitud',
           params: {'solicitud_id': id},
         ),
       );
 
-  static Future<T> _guard<T>(Future<T> Function() action) async {
+  /// Runs [action], turning any error into a [RequestFailure].
+  static Future<T> guard<T>(Future<T> Function() action) async {
     try {
       return await action();
     } on RequestFailure {
@@ -68,6 +102,9 @@ abstract final class SolicitudesService {
   }
 
   static RequestFailure failureFor(Object error) {
+    if (error is StorageException) {
+      return const RequestFailure('No pudimos subir las fotos.');
+    }
     if (error is! PostgrestException) {
       return const RequestFailure(
         'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.',
@@ -87,6 +124,14 @@ abstract final class SolicitudesService {
         ),
       'no_se_puede_cancelar' =>
         const RequestFailure('Esta solicitud ya no se puede cancelar.'),
+      'solicitud_no_disponible' => const RequestFailure(
+          'Esta solicitud ya tiene transportista o fue cancelada.',
+        ),
+      'solicitud_vencida' => const RequestFailure(
+          'La fecha de esta solicitud ya pasó. Publicá una nueva.',
+        ),
+      'oferta_no_disponible' =>
+        const RequestFailure('Esta oferta ya no está disponible.'),
       'sin_sesion' =>
         const RequestFailure('Tu sesión venció. Volvé a ingresar.'),
       _ => const RequestFailure('Algo salió mal. Probá de nuevo.'),

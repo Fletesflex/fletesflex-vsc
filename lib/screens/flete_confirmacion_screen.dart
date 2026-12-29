@@ -49,6 +49,10 @@ class _FleteConfirmacionScreenState extends State<FleteConfirmacionScreen>
         _RouteScheduleCard(draft: draft),
         const SizedBox(height: AppSpacing.md),
         _ObjectsCard(items: draft.items),
+        if (draft.photos.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          PhotoPreviews(draft.photos),
+        ],
         const SizedBox(height: AppSpacing.md),
         buildPrice((price) => _PriceSection(price: price)),
         const SizedBox(height: AppSpacing.sectionGap),

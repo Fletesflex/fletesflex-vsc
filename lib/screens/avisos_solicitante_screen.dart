@@ -51,7 +51,7 @@ class _AvisosSolicitanteScreenState extends State<AvisosSolicitanteScreen> {
     final String? route;
     switch (notification.type) {
       case AppNotificationType.newOffer:
-        route = AppRoutes.listadoOfertas;
+        route = AppRoutes.misSolicitudes;
       case AppNotificationType.newMessage:
         route = AppRoutes.chat;
       case AppNotificationType.serviceFinished:

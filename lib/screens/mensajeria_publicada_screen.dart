@@ -29,7 +29,7 @@ class MensajeriaPublicadaScreen extends StatelessWidget {
           PillButton(
             label: 'Ver mis solicitudes',
             onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.listadoOfertas),
+                Navigator.of(context).pushNamed(AppRoutes.misSolicitudes),
           ),
           const SizedBox(height: AppSpacing.md),
           TextLinkButton(

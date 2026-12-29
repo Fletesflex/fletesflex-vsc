@@ -72,6 +72,13 @@ class HomeScreen extends StatelessWidget {
                       'Tarifas súper económicas.',
                   onTap: () => _handleMensajeriaTap(context),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                PillButton(
+                  outlined: true,
+                  label: 'Ver mis solicitudes',
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.misSolicitudes),
+                ),
                 const SizedBox(height: AppSpacing.lg),
               ],
             ),

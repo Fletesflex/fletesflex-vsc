@@ -49,6 +49,10 @@ class _MensajeriaConfirmacionScreenState extends State<MensajeriaConfirmacionScr
         _RouteCard(draft: draft),
         const SizedBox(height: AppSpacing.md),
         _DetailsCard(draft: draft),
+        if (draft.photos.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          PhotoPreviews(draft.photos),
+        ],
         const SizedBox(height: AppSpacing.md),
         buildPrice((price) => _PriceCard(price: price)),
         const SizedBox(height: AppSpacing.sectionGap),

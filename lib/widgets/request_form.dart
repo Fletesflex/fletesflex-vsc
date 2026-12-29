@@ -4,9 +4,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/request_draft.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
+import '../utils/photo_picker.dart';
 import 'app_card.dart';
 import 'form_text_field.dart';
 import 'option_chip.dart';
+import 'photo_picker_field.dart';
 import 'primary_button.dart';
 
 /// Shows [message] in a snack bar, replacing the current one.
@@ -288,6 +290,68 @@ class _CargoItemSheetState extends State<_CargoItemSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Row of [count] optional photo slots. Reports the photos picked so far.
+class PhotoSlots extends StatefulWidget {
+  const PhotoSlots({super.key, this.count = 3, required this.onChanged});
+
+  final int count;
+  final ValueChanged<List<PickedPhoto>> onChanged;
+
+  @override
+  State<PhotoSlots> createState() => _PhotoSlotsState();
+}
+
+class _PhotoSlotsState extends State<PhotoSlots> {
+  late final _photos = List<PickedPhoto?>.filled(widget.count, null);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < widget.count; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: PhotoPickerField(
+              label: widget.count == 1 ? 'Foto' : 'Foto ${i + 1}',
+              onChanged: (photo) {
+                _photos[i] = photo;
+                widget.onChanged(_photos.nonNulls.toList());
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Small previews of the photos about to be published.
+class PhotoPreviews extends StatelessWidget {
+  const PhotoPreviews(this.photos, {super.key});
+
+  final List<PickedPhoto> photos;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final photo in photos)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: Image.memory(
+              photo.bytes,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+            ),
+          ),
+      ],
     );
   }
 }

@@ -1,138 +1,144 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../models/offer.dart';
+import '../models/received_offer.dart';
 import '../routes.dart';
+import '../services/ofertas_service.dart';
 import '../theme/theme.dart';
+import '../utils/format.dart';
 import '../widgets/widgets.dart';
+import 'request_flow.dart';
 
 /// Carrier public profile, implemented from the Figma
 /// "perfil-publico-transportista" design (file o7nkeARTqRUSPsNBaYg2nb,
-/// node 4:58). Receives the [Offer] being viewed as the route argument.
-class PerfilTransportistaScreen extends StatelessWidget {
-  const PerfilTransportistaScreen({super.key, this.showChooseAction = true});
+/// node 4:58). Receives the id of the offer being viewed as the route
+/// argument.
+class PerfilTransportistaScreen extends StatefulWidget {
+  const PerfilTransportistaScreen({super.key});
 
-  /// Hide the sticky "Elegir esta oferta" bar when the profile is opened
-  /// outside of an offer context.
-  final bool showChooseAction;
+  @override
+  State<PerfilTransportistaScreen> createState() =>
+      _PerfilTransportistaScreenState();
+}
 
-  // TODO: load the full profile from the API; values below mirror Figma.
-  static const _features = [
-    ('assets/icons/users.svg', '2 Ayudantes'),
-    ('assets/icons/anchor.svg', 'Sogas'),
-    ('assets/icons/trending_up.svg', 'Escalera'),
-    ('assets/icons/shield.svg', 'Mantas de protección'),
-    ('assets/icons/truck_xs.svg', 'Carro de carga'),
-  ];
-  static const _specialties = [
-    'Mudanzas grandes',
-    'Objetos frágiles',
-    'Electrodomésticos',
-    'Pianos y objetos pesados',
-  ];
-  static const _reviews = [
-    _Review(
-      author: 'Ana L.',
-      avatarAsset: 'assets/images/avatar_ana.png',
-      when: 'Hace 2 semanas',
-      stars: 5,
-      text: 'Excelente servicio. Llegó puntual, muy cuidadoso con los '
-          'muebles. Súper recomendable.',
-    ),
-    _Review(
-      author: 'Carlos M.',
-      avatarAsset: 'assets/images/avatar_carlos.png',
-      when: 'Hace 1 mes',
-      stars: 4,
-      text: 'Muy buen trabajo, rápido y prolijo. Los ayudantes fueron muy '
-          'amables.',
-    ),
-  ];
+class _PerfilTransportistaScreenState extends State<PerfilTransportistaScreen>
+    with RouteId {
+  late Future<(bool, CarrierProfile, List<CarrierReview>)> _data;
+
+  @override
+  void onIdReady() {
+    _data = _load()..ignore();
+  }
+
+  Future<(bool, CarrierProfile, List<CarrierReview>)> _load() async {
+    final (request, offer) = await OfertasService.byId(id!);
+    final reviews = await OfertasService.reviews(offer.carrier.id);
+    return (
+      request.status == RequestStatus.publicada,
+      offer.carrier,
+      reviews,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final offer = ModalRoute.of(context)?.settings.arguments as Offer?;
-
+    if (id == null) return const Scaffold();
     return AppPage(
       title: 'Perfil del transportista',
       topBarStyle: TopBarStyle.centered,
       bodyPadding: EdgeInsets.zero,
       elevatedBottom: true,
-      bottom: showChooseAction
-          ? SizedBox(
-              height: 52,
-              child: PrimaryButton(
-                label: 'Elegir esta oferta',
-                onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.confirmacionTransportista,
-                  arguments: offer,
+      bottom: FutureBuilder(
+        future: _data,
+        builder: (context, snapshot) => snapshot.data?.$1 != true
+            ? const SizedBox.shrink()
+            : SizedBox(
+                height: 52,
+                child: PrimaryButton(
+                  label: 'Elegir esta oferta',
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.confirmacionTransportista,
+                    arguments: id,
+                  ),
                 ),
               ),
-            )
-          : null,
+      ),
       children: [
-        _Hero(
-          carrier: offer?.carrier ??
-              const Carrier(
-                name: 'Martín Rodríguez',
-                avatarAsset: 'assets/images/avatar_martin.png',
-                rating: 4.9,
-                completedJobs: 127,
-              ),
+        LoadedView(
+          future: _data,
+          onRetry: () => setState(onIdReady),
+          builder: (data) => _Profile(carrier: data.$2, reviews: data.$3),
         ),
+      ],
+    );
+  }
+}
+
+class _Profile extends StatelessWidget {
+  const _Profile({required this.carrier, required this.reviews});
+
+  final CarrierProfile carrier;
+  final List<CarrierReview> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    final vehicle = carrier.vehicle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Hero(carrier: carrier),
         const AppDivider(),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ProfileSection(
-                iconAsset: 'assets/icons/truck_sm.svg',
-                title: 'Vehículo',
-                child: _VehicleCard(),
-              ),
-              const SizedBox(height: AppSpacing.lg),
+              if (vehicle != null) ...[
+                ProfileSection(
+                  iconAsset: 'assets/icons/truck_sm.svg',
+                  title: 'Vehículo',
+                  child: _VehicleCard(vehicle: vehicle),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               ProfileSection(
                 iconAsset: 'assets/icons/briefcase.svg',
                 title: 'Experiencia',
-                child: _ExperienceCard(specialties: _specialties),
+                child: _ExperienceCard(since: carrier.since),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              ProfileSection(
-                iconAsset: 'assets/icons/toolbox.svg',
-                title: 'Equipo disponible',
-                child: _EquipmentCard(features: _features),
-              ),
+              if (vehicle != null && vehicle.equipment.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                ProfileSection(
+                  iconAsset: 'assets/icons/toolbox.svg',
+                  title: 'Equipo disponible',
+                  child: _EquipmentCard(equipment: vehicle.equipment),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               ProfileSection(
                 iconAsset: 'assets/icons/star_section.svg',
                 title: 'Reseñas',
-                count: 127,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, review) in _reviews.indexed) ...[
-                      if (i > 0) const SizedBox(height: AppSpacing.sm),
-                      ReviewCard(
-                        author: review.author,
-                        avatarAsset: review.avatarAsset,
-                        when: review.when,
-                        stars: review.stars,
-                        text: review.text,
+                count: carrier.reviewCount,
+                child: reviews.isEmpty
+                    ? Text(
+                        'Todavía no tiene comentarios.',
+                        style: AppTypography.cardDescription,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, review) in reviews.indexed) ...[
+                            if (i > 0) const SizedBox(height: AppSpacing.sm),
+                            ReviewCard(
+                              author: review.author,
+                              photoUrl: review.photoUrl,
+                              when: formatDateShort(review.date),
+                              stars: review.stars,
+                              text: review.text,
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    Center(
-                      child: TextLinkButton(
-                        label: 'Ver todas las reseñas',
-                        color: AppColors.textPrimary,
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pushNamed(AppRoutes.resenasTransportista),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -142,26 +148,10 @@ class PerfilTransportistaScreen extends StatelessWidget {
   }
 }
 
-class _Review {
-  const _Review({
-    required this.author,
-    required this.avatarAsset,
-    required this.when,
-    required this.stars,
-    required this.text,
-  });
-
-  final String author;
-  final String avatarAsset;
-  final String when;
-  final int stars;
-  final String text;
-}
-
 class _Hero extends StatelessWidget {
   const _Hero({required this.carrier});
 
-  final Carrier carrier;
+  final CarrierProfile carrier;
 
   @override
   Widget build(BuildContext context) {
@@ -169,8 +159,9 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         children: [
-          AppAvatar(
-            carrier.avatarAsset,
+          ProfileAvatar(
+            name: carrier.name,
+            photoUrl: carrier.photoUrl,
             size: 100,
             ringColor: AppColors.accent,
           ),
@@ -182,13 +173,13 @@ class _Hero extends StatelessWidget {
             runSpacing: AppSpacing.xxs,
             children: [
               Text(carrier.name, style: AppTypography.sectionTitle),
-              const VerifiedBadge(),
+              if (carrier.verified) const VerifiedBadge(),
             ],
           ),
           const SizedBox(height: 6),
           RatingRow(
             rating: carrier.rating,
-            suffix: '• ${carrier.completedJobs} viajes realizados',
+            suffix: '• ${carrier.jobsLabel}',
             large: true,
           ),
         ],
@@ -198,10 +189,14 @@ class _Hero extends StatelessWidget {
 }
 
 class _VehicleCard extends StatelessWidget {
-  const _VehicleCard();
+  const _VehicleCard({required this.vehicle});
+
+  final Vehicle vehicle;
 
   @override
   Widget build(BuildContext context) {
+    final photoUrl = vehicle.photoUrl;
+    final capacity = vehicle.capacity;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
       radius: AppRadius.xl,
@@ -209,24 +204,26 @@ class _VehicleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Image.asset(
-              'assets/images/vehicle_ducato.png',
-              height: 160,
-              width: double.infinity,
-              fit: BoxFit.cover,
+          if (photoUrl != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Image.network(
+                photoUrl,
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text('Fiat Ducato Maxi', style: AppTypography.cardTitle),
+            const SizedBox(height: 14),
+          ],
+          Text(vehicle.title, style: AppTypography.cardTitle),
           const SizedBox(height: AppSpacing.xxs),
-          Text('Furgón cerrado', style: AppTypography.itemTitle),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Capacidad: 14 m³ · hasta 1.200 kg',
-            style: AppTypography.routeText,
-          ),
+          Text(vehicle.typeLabel, style: AppTypography.itemTitle),
+          if (capacity != null) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text('Capacidad: $capacity', style: AppTypography.routeText),
+          ],
         ],
       ),
     );
@@ -234,9 +231,9 @@ class _VehicleCard extends StatelessWidget {
 }
 
 class _ExperienceCard extends StatelessWidget {
-  const _ExperienceCard({required this.specialties});
+  const _ExperienceCard({required this.since});
 
-  final List<String> specialties;
+  final DateTime since;
 
   @override
   Widget build(BuildContext context) {
@@ -244,40 +241,18 @@ class _ExperienceCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       radius: AppRadius.xl,
       shadow: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              SvgPicture.asset(
-                'assets/icons/calendar.svg',
-                width: 18,
-                height: 18,
+          SvgPicture.asset('assets/icons/calendar.svg', width: 18, height: 18),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              'En FletesFlex desde ${formatMonthYear(since)}',
+              style: AppTypography.itemTitle.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                '3 años en FletesFlex',
-                style: AppTypography.itemTitle.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const AppDivider(thin: true),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'ESPECIALIDADES',
-            style: AppTypography.priceCaption.copyWith(
-              color: AppColors.textMuted,
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [for (final s in specialties) OutlinedPill(s)],
           ),
         ],
       ),
@@ -286,9 +261,17 @@ class _ExperienceCard extends StatelessWidget {
 }
 
 class _EquipmentCard extends StatelessWidget {
-  const _EquipmentCard({required this.features});
+  const _EquipmentCard({required this.equipment});
 
-  final List<(String, String)> features;
+  final List<String> equipment;
+
+  /// Codes agreed in docs/BASE_DE_DATOS.md → icon and label.
+  static const _known = {
+    'ayudantes': ('assets/icons/users.svg', 'Ayudantes'),
+    'sogas': ('assets/icons/anchor.svg', 'Sogas'),
+    'escalera': ('assets/icons/trending_up.svg', 'Escalera'),
+    'mantas': ('assets/icons/shield.svg', 'Mantas de protección'),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -296,23 +279,15 @@ class _EquipmentCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       radius: AppRadius.xl,
       shadow: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
         children: [
-          Text(
-            'Martín cuenta con las siguientes herramientas para asegurar que '
-            'tu traslado se realice de forma segura y profesional:',
-            style: AppTypography.cardDescription,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final (icon, label) in features)
-                FeatureChip(iconAsset: icon, label: label),
-            ],
-          ),
+          for (final code in equipment)
+            FeatureChip(
+              iconAsset: _known[code]?.$1 ?? 'assets/icons/toolbox.svg',
+              label: _known[code]?.$2 ?? code,
+            ),
         ],
       ),
     );

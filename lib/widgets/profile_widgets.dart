@@ -162,14 +162,14 @@ class ReviewCard extends StatelessWidget {
   const ReviewCard({
     super.key,
     required this.author,
-    required this.avatarAsset,
+    this.photoUrl,
     required this.when,
     required this.stars,
     required this.text,
   });
 
   final String author;
-  final String avatarAsset;
+  final String? photoUrl;
   final String when;
   final int stars;
   final String text;
@@ -185,7 +185,7 @@ class ReviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppAvatar(avatarAsset, size: 36),
+              ProfileAvatar(name: author, photoUrl: photoUrl, size: 36),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

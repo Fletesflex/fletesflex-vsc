@@ -295,6 +295,63 @@ test('cancelar: solo el dueño y solo si está publicada', async () => {
   await rejects(as(LUCIA, `select public.cancelar_solicitud('${ASIGNADA}')`), 'no_se_puede_cancelar');
 });
 
+const offer = async (request, carrier) => (await db.query(`insert into public.ofertas
+  (solicitud_id, transportista_id, precio) values ('${request}', '${carrier}', 75000)
+  returning id`)).rows[0].id;
+const choose = (id) => `select public.elegir_oferta('${id}') as id`;
+
+test('elegir: crea el servicio, rechaza el resto y no se puede repetir', async () => {
+  const id = await publish(PREVIO);
+  const [carlos, jorge] = [await offer(id, CARLOS), await offer(id, JORGE)];
+  await rejects(as(LUCIA, choose(carlos)), 'oferta_no_disponible');
+  await rejects(as(CARLOS, choose(carlos)), 'oferta_no_disponible');
+  await denied(null, choose(carlos));
+  const service = (await as(PREVIO, choose(carlos))).rows[0].id;
+  const { rows } = await as(PREVIO, `select v.estado, v.precio, v.transportista_id,
+      s.estado as solicitud from public.servicios v
+    join public.solicitudes s on s.id = v.solicitud_id where v.id = '${service}'`);
+  assert.deepEqual(rows, [{ estado: 'pendiente_pago', precio: 75000,
+    transportista_id: CARLOS, solicitud: 'asignada' }]);
+  assert.equal(await count(JORGE, `public.ofertas where id = '${jorge}' and estado = 'rechazada'`), 1);
+  // El elegido ve la dirección exacta; el otro, no.
+  const address = `public.solicitud_direcciones where solicitud_id = '${id}'`;
+  assert.equal(await count(CARLOS, address), 1);
+  assert.equal(await count(JORGE, address), 0);
+  await rejects(as(PREVIO, choose(jorge)), 'solicitud_no_disponible');
+  await rejects(as(PREVIO, `select public.cancelar_solicitud('${id}')`), 'no_se_puede_cancelar');
+});
+
+test('elegir: no vale una oferta retirada, sin aprobar o vencida', async () => {
+  const id = await publish(PREVIO);
+  const [carlos, pedro] = [await offer(id, CARLOS), await offer(id, PEDRO)];
+  await rejects(as(PREVIO, choose(pedro)), 'oferta_no_disponible');
+  await db.exec(`update public.ofertas set estado = 'retirada' where id = '${carlos}'`);
+  await rejects(as(PREVIO, choose(carlos)), 'oferta_no_disponible');
+  await db.exec(`update public.ofertas set estado = 'pendiente' where id = '${carlos}';
+    update public.solicitudes set fecha = '2020-01-01' where id = '${id}'`);
+  await rejects(as(PREVIO, choose(carlos)), 'solicitud_vencida');
+  await as(PREVIO, `select public.cancelar_solicitud('${id}')`);
+});
+
+test('fotos: solo el dueño, en su carpeta y si el archivo existe', async () => {
+  const id = await publish(PREVIO);
+  const upload = (user, name) => as(user,
+    `insert into storage.objects (bucket_id, name) values ('solicitudes', '${name}')`);
+  const save = (user, ...names) => as(user, `select public.guardar_fotos_solicitud(
+    '${id}', '{${names.join(',')}}')`);
+  await assert.rejects(upload(LUCIA, `${id}/1.jpg`), /row-level security/);
+  await upload(PREVIO, `${id}/1.jpg`);
+  await rejects(save(PREVIO, `${id}/9.jpg`), 'fotos_invalidas');
+  await rejects(save(PREVIO, 'otra/1.jpg'), 'fotos_invalidas');
+  await rejects(save(PREVIO, `${id}/1.jpg`, `${id}/1.jpg`), 'fotos_invalidas');
+  await rejects(save(LUCIA, `${id}/1.jpg`), 'solicitud_no_disponible');
+  await save(PREVIO, `${id}/1.jpg`);
+  assert.equal(await count(CARLOS, `public.solicitudes where id = '${id}' and cardinality(fotos) = 1`), 1);
+  assert.equal(await count(CARLOS, `storage.objects where name = '${id}/1.jpg'`), 1);
+  assert.equal(await count(PEDRO, `storage.objects where name = '${id}/1.jpg'`), 0);
+  await as(PREVIO, `select public.cancelar_solicitud('${id}')`);
+});
+
 test('no se pueden acumular más de 10 solicitudes publicadas', async () => {
   for (let i = await count(PREVIO, `public.solicitudes
     where solicitante_id = '${PREVIO}' and estado = 'publicada'`); i < 10; i++) {

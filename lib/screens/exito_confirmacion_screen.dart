@@ -1,24 +1,35 @@
 import 'package:flutter/material.dart';
 
-import '../models/offer.dart';
-import '../routes.dart';
+import '../models/received_offer.dart';
+import '../services/ofertas_service.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
+import 'request_flow.dart';
 
 /// Shown after the requester picks an offer, implemented from the Figma
 /// "exito-confirmacion-solicitante" design (file o7nkeARTqRUSPsNBaYg2nb,
-/// node 30:221). Receives the chosen [Offer] as the route argument.
-class ExitoConfirmacionScreen extends StatelessWidget {
+/// node 30:221). Receives the id of the chosen offer as the route argument.
+class ExitoConfirmacionScreen extends StatefulWidget {
   const ExitoConfirmacionScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final offer = ModalRoute.of(context)?.settings.arguments as Offer? ??
-        SampleOffers.andres;
-    // First name only ("Martín", "Andrés").
-    final name = offer.carrier.name.split(' ').first;
+  State<ExitoConfirmacionScreen> createState() =>
+      _ExitoConfirmacionScreenState();
+}
 
+class _ExitoConfirmacionScreenState extends State<ExitoConfirmacionScreen>
+    with RouteId {
+  late Future<(PublishedRequest, ReceivedOffer)> _data;
+
+  @override
+  void onIdReady() {
+    _data = OfertasService.byId(id!)..ignore();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (id == null) return const Scaffold();
     return AppPage(
       bodyPadding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -26,27 +37,38 @@ class ExitoConfirmacionScreen extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.sectionGap,
       ),
+      // TODO(L4): bring back "Ir a pagar" once the payment screens are real.
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           PrimaryButton(
-            label: 'Ir a pagar',
-            onPressed: () => Navigator.of(context).pushNamed(
-              AppRoutes.resumenPago,
-              arguments: offer,
-            ),
+            label: 'Volver al inicio',
+            onPressed: () => goToRequesterHome(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'El flete se confirmará de forma definitiva una vez procesado el '
-            'pago.',
+            'El pago desde la app todavía no está habilitado.',
             style: AppTypography.helper,
             textAlign: TextAlign.center,
           ),
         ],
       ),
       children: [
-        const SuccessBurst(),
+        LoadedView(
+          future: _data,
+          onRetry: () => setState(onIdReady),
+          builder: (data) => _buildSummary(data.$1, data.$2),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummary(PublishedRequest request, ReceivedOffer offer) {
+    final name = offer.carrier.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: SuccessBurst()),
         const SizedBox(height: 28),
         Text(
           '¡Listo, confirmaste a $name!',
@@ -55,8 +77,7 @@ class ExitoConfirmacionScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Le avisamos a $name que lo elegiste. Ahora falta que completes el '
-          'pago para reservar el servicio.',
+          'Ya puede ver las direcciones exactas de tu servicio.',
           style: AppTypography.body,
           textAlign: TextAlign.center,
         ),
@@ -74,17 +95,16 @@ class ExitoConfirmacionScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               const AppDivider(thin: true),
               const SizedBox(height: AppSpacing.md),
-              // TODO: take these from the confirmed request.
-              const InfoRow(
+              InfoRow(
                 iconAsset: 'assets/icons/box_md.svg',
                 label: 'Servicio',
-                value: 'Mudanza chica · Palermo → Belgrano',
+                value: '${request.type.label} · ${request.route}',
               ),
               const SizedBox(height: 14),
-              const InfoRow(
+              InfoRow(
                 iconAsset: 'assets/icons/calendar_md.svg',
                 label: 'Fecha',
-                value: 'Sáb 12 Oct, 10:00–13:00',
+                value: request.schedule,
               ),
               const SizedBox(height: 14),
               InfoRow(

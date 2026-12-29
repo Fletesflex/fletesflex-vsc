@@ -40,9 +40,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>FletesFlex usa la cámara para fotos de documentos y del vehículo.</string>
+	<string>FletesFlex usa la cámara para fotos de documentos, del vehículo y de lo que trasladás.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FletesFlex usa tu galería para elegir fotos de documentos y del vehículo.</string>
+	<string>FletesFlex usa tu galería para elegir fotos de documentos, del vehículo y de lo que trasladás.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

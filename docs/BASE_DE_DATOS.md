@@ -78,6 +78,7 @@ a estas funciones, que controlan quién es el usuario (`auth.uid()`) y si el pas
 |---|---|---|---|
 | `cotizar_solicitud(tipo, necesidades)` | Solicitante | L2 | Devuelve el precio según la tabla `tarifas` |
 | `publicar_solicitud(datos jsonb)` | Solicitante | L2 | Calcula el precio, y guarda la solicitud y las direcciones. Falla si no coincide con `precio_visto` |
+| `guardar_fotos_solicitud(solicitud_id, fotos)` | Su dueño | L2b | Registra hasta 5 archivos ya subidos a `solicitudes/{solicitud_id}/` |
 | `cancelar_solicitud(solicitud_id)` | Su dueño | L2 | Solo si está `publicada` |
 | `enviar_oferta(solicitud_id, llegada, nota)` | Transportista aprobado | T4 | Copia el precio de la solicitud; no permite ofertar en una propia |
 | `retirar_oferta(oferta_id)` | Su autor | T4 | Solo si está `pendiente` |
@@ -99,6 +100,10 @@ El formato de `datos` está en `supabase/pruebas/solicitud_ejemplo.json`. Queda 
   `chico`, `mediano` o `grande`.
 - `detalle` en mensajería: `{ paquete, peso_kg, instrucciones }`, con `paquete`
   `documentos`, `cajaChica`, `bolsaMochila` u `otro`.
+
+En `vehiculos`, el perfil que ve el solicitante espera estos códigos (los guarda T2):
+`tipo` `camioneta`, `camion_chico`, `camion_grande` o `utilitario`; `equipo` `ayudantes`,
+`sogas`, `escalera` y `mantas`. `fotos` son rutas del bucket `vehiculos`.
 
 Las funciones con `security definer` llevan `set search_path = ''`, verifican
 `auth.uid()` y no se pueden ejecutar sin sesión.

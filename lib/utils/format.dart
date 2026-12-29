@@ -22,6 +22,9 @@ String formatDateShort(DateTime d) =>
 String formatDateLong(DateTime d) =>
     '${_weekdaysLong[d.weekday - 1]} ${d.day} de ${_monthsLong[d.month - 1]}';
 
+/// "Octubre de 2026".
+String formatMonthYear(DateTime d) => '${_monthsLong[d.month - 1]} de ${d.year}';
+
 /// "$145.000" — whole pesos with "." thousands separators.
 String formatArs(int amount) {
   final digits = amount.abs().toString();
