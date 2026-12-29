@@ -61,7 +61,11 @@ class _DetalleSolicitudScreenState extends State<DetalleSolicitudScreen> {
 
   void _retry() {
     final id = _id;
-    if (id != null) setState(() => _future = _load(id));
+    if (id != null) {
+      setState(() {
+        _future = _load(id);
+      });
+    }
   }
 
   @override
