@@ -6,10 +6,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
 
-/// Step 4 of 4 in the carrier identity-verification flow: the RENAPER
-/// processing wait screen. Implemented from the Figma
-/// "verificacion-procesando" design (file neRKyJz313WM7CEdoZdgGl, node
-/// 17:66), reusing the tokens in `lib/theme/`.
+/// Step 4 of 4 in the carrier identity-verification flow: a short pause
+/// screen shown right after the DNI and selfie photos were uploaded.
+/// Implemented from the Figma "verificacion-procesando" design (file
+/// neRKyJz313WM7CEdoZdgGl, node 17:66), reusing the tokens in `lib/theme/`.
+///
+/// There's no automatic check here: the photos are already uploaded by the
+/// time this screen shows, and a person reviews them later from the
+/// Supabase panel. This screen is just a brief, honest "ya las recibimos"
+/// pause before moving on to the vehicle paperwork.
 class VerificacionProcesandoScreen extends StatefulWidget {
   const VerificacionProcesandoScreen({super.key});
 
@@ -25,10 +30,7 @@ class _VerificacionProcesandoScreenState
   @override
   void initState() {
     super.initState();
-    // TODO: replace with the real RENAPER verification result; this always
-    // routes to the approved outcome for now (see also
-    // AppRoutes.verificacionRechazada for the rejected variant).
-    _timer = Timer(const Duration(seconds: 3), () {
+    _timer = Timer(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
       Navigator.of(
         context,
@@ -69,14 +71,14 @@ class _VerificacionProcesandoScreenState
                 const _ProcessingArtwork(),
                 const SizedBox(height: AppSpacing.sectionGap),
                 Text(
-                  'Estamos verificando tus datos',
+                  'Recibimos tu documentación',
                   style: AppTypography.headline,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Esto puede tardar unos segundos, por favor no cierres la '
-                  'aplicación.',
+                  'Nuestro equipo la va a revisar a la brevedad. Podés '
+                  'seguir con los papeles del vehículo mientras tanto.',
                   style: AppTypography.body,
                   textAlign: TextAlign.center,
                 ),
@@ -125,7 +127,7 @@ class _VerificacionProcesandoScreenState
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Text(
-                        'Validación oficial con RENAPER',
+                        'Revisión manual de nuestro equipo',
                         style: AppTypography.featureLabel,
                       ),
                     ],

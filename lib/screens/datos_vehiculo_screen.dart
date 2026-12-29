@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../routes.dart';
+import '../services/verificacion_service.dart';
 import '../theme/theme.dart';
 import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
@@ -25,29 +26,70 @@ class DatosVehiculoScreen extends StatefulWidget {
 // icon, "car" (assets/icons/car.svg, sourced from lucide-static since the
 // Figma file's own library has no vehicle icon besides "truck").
 enum _VehicleType {
-  camioneta('Camioneta', 'assets/icons/truck_type.svg'),
-  camionChico('Camión chico', 'assets/icons/truck_type.svg'),
-  camionGrande('Camión grande', 'assets/icons/truck_type.svg'),
-  utilitario('Utilitario', 'assets/icons/car.svg');
+  camioneta('Camioneta', 'assets/icons/truck_type.svg', 'camioneta'),
+  camionChico('Camión chico', 'assets/icons/truck_type.svg', 'camion_chico'),
+  camionGrande(
+    'Camión grande',
+    'assets/icons/truck_type.svg',
+    'camion_grande',
+  ),
+  utilitario('Utilitario', 'assets/icons/car.svg', 'utilitario');
 
-  const _VehicleType(this.label, this.iconAsset);
+  const _VehicleType(this.label, this.iconAsset, this.dbValue);
 
   final String label;
   final String iconAsset;
+
+  /// Value stored in `vehiculos.tipo`.
+  final String dbValue;
 }
 
 class _DatosVehiculoScreenState extends State<DatosVehiculoScreen> {
+  // Slots in the order shown by _PhotosSection, and the fixed display order
+  // uploaded photos are saved in.
+  static const _photoSlots = ['Frente', 'Lateral', 'Esp. de carga'];
+
+  // La capacidad todavía no tiene una pantalla para editarla (está en el
+  // TODO de más abajo): se guarda el valor fijo que ya se muestra en pantalla.
+  static const _volumenM3 = 14.0;
+  static const _cargaKg = 1200;
+
   _VehicleType _selected = _VehicleType.camioneta;
   bool _ayudantesPropios = true;
   bool _sogasElevacion = false;
   bool _escaleras = true;
   bool _mantasProteccion = false;
   final Map<String, PickedPhoto?> _vehiclePhotos = {};
+  bool _loading = false;
 
-  void _handleContinue(BuildContext context) {
-    // TODO: persist the selected vehicle type, capacity and uploaded
-    // photos before advancing.
-    Navigator.of(context).pushNamed(AppRoutes.estadoDocumentacion);
+  Future<void> _handleContinue() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      await VerificacionService.ensureTransportista();
+      await VerificacionService.guardarVehiculo(
+        tipo: _selected.dbValue,
+        volumenM3: _volumenM3,
+        cargaKg: _cargaKg,
+        equipo: [
+          if (_ayudantesPropios) 'ayudantes',
+          if (_sogasElevacion) 'sogas',
+          if (_escaleras) 'escalera',
+          if (_mantasProteccion) 'mantas',
+        ],
+        fotos: [
+          for (final slot in _photoSlots)
+            if (_vehiclePhotos[slot] != null) _vehiclePhotos[slot]!,
+        ],
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(AppRoutes.estadoDocumentacion);
+    } on VerificacionFailure catch (error) {
+      if (!mounted) return;
+      showFormMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -67,7 +109,8 @@ class _DatosVehiculoScreenState extends State<DatosVehiculoScreen> {
       ),
       bottom: PrimaryButton(
         label: 'Continuar',
-        onPressed: () => _handleContinue(context),
+        loading: _loading,
+        onPressed: _handleContinue,
       ),
       children: [
         Text('Contanos sobre tu vehículo', style: AppTypography.headline),

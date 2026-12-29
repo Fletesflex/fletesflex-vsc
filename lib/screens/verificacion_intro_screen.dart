@@ -119,9 +119,9 @@ class _Headlines extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Es un paso obligatorio para operar en FletesFlex. Validamos tu '
-          'identidad con RENAPER para la seguridad de todos. Tu información '
-          'está protegida y no se comparte con terceros.',
+          'Es un paso obligatorio para operar en FletesFlex. Nuestro '
+          'equipo revisa tu documentación para la seguridad de todos. Tu '
+          'información está protegida y no se comparte con terceros.',
           style: AppTypography.sectionSubtitle.copyWith(height: 1.5),
           textAlign: TextAlign.center,
         ),

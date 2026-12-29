@@ -29,8 +29,14 @@ class PickedPhoto {
 /// The shrink step runs in Dart (the `image` package) instead of relying on
 /// `ImagePicker`'s own `maxWidth`/`maxHeight`, which `image_picker_for_web`
 /// ignores — this way web, Android and iOS all end up with the same size.
-Future<PickedPhoto?> pickAndResizePhoto(ImageSource source) async {
-  final picked = await ImagePicker().pickImage(source: source);
+Future<PickedPhoto?> pickAndResizePhoto(
+  ImageSource source, {
+  CameraDevice preferredCameraDevice = CameraDevice.rear,
+}) async {
+  final picked = await ImagePicker().pickImage(
+    source: source,
+    preferredCameraDevice: preferredCameraDevice,
+  );
   if (picked == null) return null;
 
   final original = await picked.readAsBytes();
