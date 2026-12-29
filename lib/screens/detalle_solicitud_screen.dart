@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../models/service_type.dart';
+import '../models/request.dart';
+import '../models/request_draft.dart';
 import '../routes.dart';
+import '../services/solicitudes_transportista_service.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
@@ -10,29 +12,141 @@ import '../widgets/widgets.dart';
 /// Carrier-side request detail, implemented from the Figma
 /// "detalle-solicitud-transportista" design (file o7nkeARTqRUSPsNBaYg2nb,
 /// node 2:736).
-class DetalleSolicitudScreen extends StatelessWidget {
+///
+/// The exact address isn't shown here: `solicitud_direcciones` only opens up
+/// to the carrier once they're chosen (T5), so this screen only has the
+/// zone. There's no stored route distance either — the reference price
+/// explanation doesn't claim one.
+class DetalleSolicitudScreen extends StatefulWidget {
   const DetalleSolicitudScreen({super.key});
 
-  // TODO: render the request passed as route argument; values mirror Figma.
-  static const _photos = [
-    'assets/images/photo_boxes.png',
-    'assets/images/photo_fridge.png',
-    'assets/images/photo_bed.png',
-    'assets/images/photo_desk.png',
-  ];
-  static const _items = [
-    'Heladera (70×60×170 cm)',
-    'Sommier 2 plazas (140×190 cm)',
-    'Escritorio (120×60×75 cm)',
-    '4 cajas medianas (40×40×40 cm)',
-  ];
+  @override
+  State<DetalleSolicitudScreen> createState() =>
+      _DetalleSolicitudScreenState();
+}
+
+class _DetalleSolicitudScreenState extends State<DetalleSolicitudScreen> {
+  String? _id;
+  Future<(TransportRequest?, List<String>)>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_id != null) return;
+    final argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is! String) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(
+            context,
+          ).pushReplacementNamed(AppRoutes.transportistaSolicitudes);
+        }
+      });
+      return;
+    }
+    _id = argument;
+    _future = _load(argument);
+  }
+
+  Future<(TransportRequest?, List<String>)> _load(String id) async {
+    final request = await SolicitudesTransportistaService.obtener(id);
+    if (request == null || request.fotos.isEmpty) {
+      return (request, const <String>[]);
+    }
+    final fotos = await SolicitudesTransportistaService.fotoUrls(
+      request.fotos,
+    );
+    return (request, fotos);
+  }
+
+  void _retry() {
+    final id = _id;
+    if (id != null) setState(() => _future = _load(id));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final future = _future;
+    if (future == null) return const SizedBox.shrink();
+
+    return FutureBuilder<(TransportRequest?, List<String>)>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const AppPage(
+            title: 'Detalle de solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              SizedBox(
+                height: 240,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
+          );
+        }
+        if (snapshot.hasError) {
+          final message = snapshot.error is VerSolicitudesFailure
+              ? (snapshot.error! as VerSolicitudesFailure).message
+              : 'No pudimos cargar la solicitud.';
+          return AppPage(
+            title: 'Detalle de solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Column(
+                  children: [
+                    Text(
+                      message,
+                      style: AppTypography.body,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextLinkButton(label: 'Reintentar', onPressed: _retry),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        final (request, fotos) = snapshot.data!;
+        if (request == null) {
+          return AppPage(
+            title: 'Detalle de solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Text(
+                  'Esta solicitud ya no está disponible.',
+                  style: AppTypography.body,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          );
+        }
+        return _DetalleSolicitud(request: request, fotos: fotos);
+      },
+    );
+  }
+}
+
+class _DetalleSolicitud extends StatelessWidget {
+  const _DetalleSolicitud({required this.request, required this.fotos});
+
+  final TransportRequest request;
+  final List<String> fotos;
+
+  @override
+  Widget build(BuildContext context) {
+    final objetos = request.detalle['objetos'] as List<dynamic>?;
+    final paquete = request.detalle['paquete'] as String?;
+
     return AppPage(
       title: 'Detalle de solicitud',
       topBarStyle: TopBarStyle.centered,
-      trailing: const ServiceBadge(ServiceType.mudanza, pill: true),
+      trailing: ServiceBadge(request.type, pill: true),
       elevatedBottom: true,
       bodyPadding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -49,6 +163,7 @@ class DetalleSolicitudScreen extends StatelessWidget {
               label: 'Tomar solicitud',
               onPressed: () => Navigator.of(context).pushNamed(
                 AppRoutes.confirmarSolicitud,
+                arguments: request.id,
               ),
             ),
           ),
@@ -62,126 +177,130 @@ class DetalleSolicitudScreen extends StatelessWidget {
         ],
       ),
       children: [
-        const _RouteMap(),
+        Text('Solicitud #${request.numero}', style: AppTypography.helper),
         const SizedBox(height: AppSpacing.sectionGap),
         _DetailCard(
-          title: 'Recorrido y Direcciones',
+          title: 'Recorrido',
           child: Column(
             children: [
-              const RouteTimelineStop(
+              RouteTimelineStop(
                 letter: 'A',
                 caption: 'Origen',
-                address: 'Av. Santa Fe 2345, Piso 4 B',
-                meta: 'Palermo • Departamento',
-                tag: RequirementTag(
-                  iconAsset: 'assets/icons/elevator.svg',
-                  label: 'Ascensor: Sí',
-                  iconSize: 12,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const RouteTimelineStop(
-                letter: 'C',
-                caption: 'Parada intermedia',
-                address: 'Av. Corrientes 5100',
-                meta: 'Villa Crespo • Casa (Planta baja)',
+                zone: request.origenZona,
               ),
               const SizedBox(height: AppSpacing.md),
               RouteTimelineStop(
                 letter: 'B',
                 caption: 'Destino',
-                address: 'Cabildo 1820, Piso 2 A',
-                meta: 'Belgrano • Departamento',
+                zone: request.destinoZona,
                 isLast: true,
                 markerColor: AppColors.successSurface,
                 markerTextColor: AppColors.success,
-                tag: const RequirementTag(
-                  iconAsset: 'assets/icons/stairs.svg',
-                  label: 'Ascensor: No (Escaleras)',
-                  iconSize: 12,
-                  color: AppColors.warningSurface,
-                  textColor: AppColors.textPrimary,
-                ),
               ),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'La dirección exacta la vas a ver si el solicitante te elige.',
+          style: AppTypography.micro,
+        ),
+        if (objetos != null && objetos.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          _DetailCard(
+            title: 'Objetos a trasladar',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (fotos.isNotEmpty) ...[
+                  GridView.count(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: AppSpacing.xs,
+                    crossAxisSpacing: AppSpacing.xs,
+                    childAspectRatio: 168 / 110,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      for (final foto in fotos)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          child: Image.network(foto, fit: BoxFit.cover),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                for (final (i, objeto) in objetos.indexed) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  BulletText(_objetoResumen(objeto as Map<String, dynamic>)),
+                ],
+              ],
+            ),
+          ),
+        ] else if (paquete != null) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          _DetailCard(
+            title: 'Paquete a enviar',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BulletText(_paqueteResumen(request.detalle)),
+                if ((request.detalle['instrucciones'] as String?)
+                    case final instrucciones?) ...[
+                  const SizedBox(height: 10),
+                  Text(instrucciones, style: AppTypography.fieldValue),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sectionGap),
+        _DetailCard(
+          title: 'Necesidades especiales',
+          spacing: 14,
+          child: request.necesidades.isEmpty
+              ? Text(
+                  'No pidió ayudantes ni equipo extra.',
+                  style: AppTypography.cardDescription,
+                )
+              : Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final (icon, label) in request.requirements)
+                      FeatureChip(iconAsset: icon, label: label),
+                  ],
+                ),
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         _DetailCard(
-          title: 'Objetos a trasladar',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GridView.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppSpacing.xs,
-                crossAxisSpacing: AppSpacing.xs,
-                childAspectRatio: 168 / 110,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  for (final photo in _photos)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Image.asset(photo, fit: BoxFit.cover),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (final (i, item) in _items.indexed) ...[
-                if (i > 0) const SizedBox(height: 10),
-                BulletText(item),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        const _DetailCard(
-          title: 'Necesidades especiales',
-          spacing: 14,
-          child: Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              FeatureChip(
-                iconAsset: 'assets/icons/users.svg',
-                label: '2 Ayudantes',
-              ),
-              FeatureChip(
-                iconAsset: 'assets/icons/trending_up.svg',
-                label: 'Escalera',
-              ),
-              FeatureChip(
-                iconAsset: 'assets/icons/anchor_muted.svg',
-                label: 'Sogas balcón',
-                enabled: false,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        const _DetailCard(
           title: 'Programación',
           spacing: 14,
-          child: Row(
-            children: [
-              Expanded(
-                child: _ScheduleItem(
-                  iconAsset: 'assets/icons/calendar.svg',
-                  label: 'Fecha',
-                  value: 'Sábado 12 de Oct.',
-                ),
-              ),
-              SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: _ScheduleItem(
+          child: request.loAntesPosible
+              ? const _ScheduleItem(
                   iconAsset: 'assets/icons/clock.svg',
-                  label: 'Franja horaria',
-                  value: '09:00 - 12:00 hs',
+                  label: 'Cuándo',
+                  value: 'Lo antes posible',
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: _ScheduleItem(
+                        iconAsset: 'assets/icons/calendar.svg',
+                        label: 'Fecha',
+                        value: formatDateShort(request.fecha!),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: _ScheduleItem(
+                        iconAsset: 'assets/icons/clock.svg',
+                        label: 'Franja horaria',
+                        value: request.franja!.label,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         Container(
@@ -211,14 +330,14 @@ class DetalleSolicitudScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Center(
                 child: Text(
-                  formatArs(45000),
+                  formatArs(request.precio),
                   style: AppTypography.priceAmount.copyWith(fontSize: 28),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Sugerido según distancia (4.2 km), volumen de carga y peones '
-                'solicitados.',
+                'Sugerido según el tipo de servicio y lo que pidió el '
+                'solicitante.',
                 style: AppTypography.helper,
               ),
             ],
@@ -226,6 +345,19 @@ class DetalleSolicitudScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  static String _objetoResumen(Map<String, dynamic> objeto) {
+    final cantidad = objeto['cantidad'] as int;
+    final nombre = objeto['nombre'] as String;
+    final tamano = CargoSize.values.byName(objeto['tamano'] as String);
+    return '${cantidad > 1 ? '$cantidad x ' : ''}$nombre (${tamano.label})';
+  }
+
+  static String _paqueteResumen(Map<String, dynamic> detalle) {
+    final tipo = PackageType.values.byName(detalle['paquete'] as String);
+    final pesoKg = detalle['peso_kg'] as int;
+    return '${tipo.label} · $pesoKg kg';
   }
 }
 
@@ -257,126 +389,15 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
-/// Static route preview with labelled A / C / B pins.
-class _RouteMap extends StatelessWidget {
-  const _RouteMap();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 200,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border, width: 1.5),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      // TODO: replace the static image with a live map.
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Pin positions are relative to the 354px-wide design frame.
-          final scale = constraints.maxWidth / 354;
-          Widget pin(double left, double top, String letter, Color color,
-                  Color textColor, String label) =>
-              Positioned(
-                left: left * scale,
-                top: top,
-                child: MapPin(
-                  letter: letter,
-                  color: color,
-                  textColor: textColor,
-                  label: label,
-                ),
-              );
-
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset('assets/images/map_route.png', fit: BoxFit.cover),
-              ColoredBox(color: AppColors.background.withValues(alpha: 0.1)),
-              pin(48.5, 118.5, 'A', AppColors.textPrimary, AppColors.accent,
-                  'Palermo'),
-              pin(178.5, 78.5, 'C', AppColors.accentDeep, AppColors.surface,
-                  'V. Crespo'),
-              pin(308.5, 28.5, 'B', AppColors.success, AppColors.surface,
-                  'Belgrano'),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// 28px round map marker with a small dark label underneath.
-class MapPin extends StatelessWidget {
-  const MapPin({
-    super.key,
-    required this.letter,
-    required this.color,
-    required this.textColor,
-    required this.label,
-  });
-
-  final String letter;
-  final Color color;
-  final Color textColor;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x21000000),
-                offset: Offset(0, 4),
-                blurRadius: 4,
-              ),
-            ],
-          ),
-          child: Text(
-            letter,
-            style: AppTypography.marker.copyWith(color: textColor),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.textPrimary.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: AppTypography.navLabel.copyWith(
-              color: AppColors.surface,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// One stop in a vertical route timeline: marker + connector on the left,
-/// caption / address / meta (+ optional tag) on the right.
+/// caption / zone on the right. The exact address isn't shown here — see
+/// [DetalleSolicitudScreen]'s doc comment.
 class RouteTimelineStop extends StatelessWidget {
   const RouteTimelineStop({
     super.key,
     required this.letter,
     required this.caption,
-    required this.address,
-    required this.meta,
-    this.tag,
+    required this.zone,
     this.isLast = false,
     this.markerColor,
     this.markerTextColor,
@@ -384,9 +405,7 @@ class RouteTimelineStop extends StatelessWidget {
 
   final String letter;
   final String caption;
-  final String address;
-  final String meta;
-  final Widget? tag;
+  final String zone;
   final bool isLast;
   final Color? markerColor;
   final Color? markerTextColor;
@@ -441,17 +460,7 @@ class RouteTimelineStop extends StatelessWidget {
               children: [
                 Text(caption.toUpperCase(), style: AppTypography.caps),
                 const SizedBox(height: AppSpacing.xxs),
-                Text(address, style: AppTypography.addressTitle),
-                const SizedBox(height: AppSpacing.xxs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xxs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(meta, style: AppTypography.routeText),
-                    ?tag,
-                  ],
-                ),
+                Text(zone, style: AppTypography.addressTitle),
               ],
             ),
           ),

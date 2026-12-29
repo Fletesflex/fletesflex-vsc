@@ -24,4 +24,28 @@ abstract final class PerfilesService {
       return '';
     }
   }
+
+  /// Name and profile-photo URL of the signed-in user, to greet them.
+  /// `('', null)` if they haven't set them or they can't be loaded.
+  static Future<(String, String?)> myNameAndPhoto() async {
+    if (AuthService.isDemo) return ('', null);
+    final client = Supabase.instance.client;
+    final id = client.auth.currentUser?.id;
+    if (id == null) return ('', null);
+    try {
+      final row = await client
+          .from('perfiles')
+          .select('nombre, foto_path')
+          .eq('id', id)
+          .single();
+      final fotoPath = row['foto_path'] as String?;
+      final fotoUrl = fotoPath == null
+          ? null
+          : client.storage.from('fotos-perfil').getPublicUrl(fotoPath);
+      return (row['nombre'] as String, fotoUrl);
+    } on Exception catch (error) {
+      debugPrint('Profile error: $error');
+      return ('', null);
+    }
+  }
 }
