@@ -32,6 +32,7 @@ class PrimaryButton extends StatelessWidget {
     this.onPressed,
     this.variant = ButtonVariant.filled,
     this.leading,
+    this.loading = false,
   });
 
   final String label;
@@ -40,6 +41,9 @@ class PrimaryButton extends StatelessWidget {
 
   /// Optional icon shown before the label.
   final Widget? leading;
+
+  /// Shows a spinner instead of the label and disables the button.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -68,29 +72,40 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: 48,
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
+          disabledBackgroundColor: background,
+          disabledForegroundColor: foreground,
           side: side,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leading != null) ...[
-              leading!,
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.button.copyWith(color: foreground),
+        child: loading
+            ? SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: foreground,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: AppSpacing.xs),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.button.copyWith(color: foreground),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

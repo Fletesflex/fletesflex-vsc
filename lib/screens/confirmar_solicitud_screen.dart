@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../models/service_type.dart';
+import '../models/request.dart';
 import '../routes.dart';
+import '../services/mis_ofertas_service.dart';
+import '../services/solicitudes_transportista_service.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
 
-/// Carrier-side: take a fixed-price request after confirming requirements,
+/// Carrier-side: send a fixed-price offer after confirming requirements,
 /// implemented from the Figma "confirmar-solicitud-precio-fijo" design
-/// (file o7nkeARTqRUSPsNBaYg2nb, node 25:5).
+/// (file o7nkeARTqRUSPsNBaYg2nb, node 25:5). Receives the request's id as
+/// the route argument.
 class ConfirmarSolicitudScreen extends StatefulWidget {
   const ConfirmarSolicitudScreen({super.key});
 
@@ -19,22 +22,155 @@ class ConfirmarSolicitudScreen extends StatefulWidget {
 }
 
 class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
-  // TODO: derive requirements and price from the request.
-  static const _price = 45000;
-  static const _slots = ['8:00', '8:30', '9:00', '9:30'];
-
-  final _requirements = {
-    'Confirmo que cuento con 2 ayudantes para esta mudanza': true,
-    'Dispongo de escalera o rampa para subida/bajada': true,
-    'Mi vehículo tiene capacidad para 2 ambientes': false,
+  static const _slots = ['08:00', '08:30', '09:00', '09:30'];
+  static const _requirementLabels = {
+    'ayudantes': 'Confirmo que cuento con ayudantes para este servicio',
+    'escalera': 'Dispongo de escalera o rampa para subida y bajada',
+    'sogas': 'Cuento con sogas para asegurar la carga',
   };
-  String _slot = '8:30';
 
-  bool get _allChecked => _requirements.values.every((v) => v);
+  String? _id;
+  late Future<TransportRequest?> _future;
+  Map<String, bool> _requirements = const {};
+  String _slot = _slots[1];
+  bool _sending = false;
 
-  void _handleTake() {
-    Navigator.of(context).pushNamed(AppRoutes.confirmacionOfertaEnviada);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_id != null) return;
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is! String) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context)
+              .pushReplacementNamed(AppRoutes.transportistaSolicitudes);
+        }
+      });
+      return;
+    }
+    _id = arg;
+    _future = _load(arg);
   }
+
+  Future<TransportRequest?> _load(String id) async {
+    final request = await SolicitudesTransportistaService.obtener(id);
+    if (request != null) {
+      _requirements = {
+        for (final codigo in request.necesidades) ?_requirementLabels[codigo]: false,
+      };
+      if (_requirements.isEmpty) {
+        _requirements = {'Confirmo que puedo cumplir con este servicio': false};
+      }
+    }
+    return request;
+  }
+
+  void _retry() => setState(() => _future = _load(_id!));
+
+  bool get _allChecked =>
+      _requirements.isNotEmpty && _requirements.values.every((v) => v);
+
+  Future<void> _handleTake(TransportRequest request) async {
+    setState(() => _sending = true);
+    try {
+      final ofertaId = await MisOfertasService.enviar(
+        request.id,
+        llegada: '$_slot:00',
+      );
+      if (!mounted) return;
+      await Navigator.of(context).pushNamed(
+        AppRoutes.confirmacionOfertaEnviada,
+        arguments: ofertaId,
+      );
+    } on MisOfertasFailure catch (failure) {
+      if (!mounted) return;
+      showFormMessage(context, failure.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<TransportRequest?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const AppPage(
+            title: 'Confirmar solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              SizedBox(
+                height: 200,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
+          );
+        }
+        if (snapshot.hasError) {
+          return AppPage(
+            title: 'Confirmar solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              const SizedBox(height: 60),
+              const Center(
+                child: Text('No pudimos cargar esta solicitud.'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Center(
+                child: TextLinkButton(label: 'Reintentar', onPressed: _retry),
+              ),
+            ],
+          );
+        }
+        final request = snapshot.data;
+        if (request == null) {
+          return const AppPage(
+            title: 'Confirmar solicitud',
+            topBarStyle: TopBarStyle.centered,
+            children: [
+              SizedBox(height: 60),
+              Center(child: Text('Esta solicitud ya no está disponible.')),
+            ],
+          );
+        }
+        return _ConfirmarSolicitud(
+          request: request,
+          requirements: _requirements,
+          onRequirementChanged: (k, v) =>
+              setState(() => _requirements = {..._requirements, k: v}),
+          slot: _slot,
+          onSlotChanged: (v) => setState(() => _slot = v),
+          allChecked: _allChecked,
+          sending: _sending,
+          onTake: () => _handleTake(request),
+        );
+      },
+    );
+  }
+}
+
+class _ConfirmarSolicitud extends StatelessWidget {
+  const _ConfirmarSolicitud({
+    required this.request,
+    required this.requirements,
+    required this.onRequirementChanged,
+    required this.slot,
+    required this.onSlotChanged,
+    required this.allChecked,
+    required this.sending,
+    required this.onTake,
+  });
+
+  final TransportRequest request;
+  final Map<String, bool> requirements;
+  final void Function(String, bool) onRequirementChanged;
+  final String slot;
+  final ValueChanged<String> onSlotChanged;
+  final bool allChecked;
+  final bool sending;
+  final VoidCallback onTake;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +191,8 @@ class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
             height: 52,
             child: PrimaryButton(
               label: 'Tomar solicitud',
-              onPressed: _allChecked ? _handleTake : null,
+              loading: sending,
+              onPressed: allChecked && !sending ? onTake : null,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -68,12 +205,11 @@ class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
         ],
       ),
       children: [
-        const RequestSummaryCard(
-          type: ServiceType.mudanza,
-          reference: '#9482',
-          route: 'Palermo → Belgrano',
-          schedule: 'Sábado 14 de septiembre · 09:00 hs',
-          detail: '2 ambientes — Depto con escalera (3er piso)',
+        RequestSummaryCard(
+          type: request.type,
+          reference: '#${request.numero}',
+          route: request.route,
+          schedule: request.schedule,
         ),
         const SizedBox(height: AppSpacing.sectionGap),
         Container(
@@ -102,7 +238,7 @@ class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                formatArs(_price),
+                formatArs(request.precio),
                 style: AppTypography.priceAmount.copyWith(fontSize: 36),
               ),
               const SizedBox(height: 10),
@@ -121,21 +257,21 @@ class _ConfirmarSolicitudScreenState extends State<ConfirmarSolicitudScreen> {
           style: AppTypography.groupTitle,
         ),
         const SizedBox(height: 10),
-        for (final (i, entry) in _requirements.entries.indexed) ...[
+        for (final (i, entry) in requirements.entries.indexed) ...[
           if (i > 0) const SizedBox(height: 10),
           CheckTile(
             label: entry.key,
             value: entry.value,
-            onChanged: (v) => setState(() => _requirements[entry.key] = v),
+            onChanged: (v) => onRequirementChanged(entry.key, v),
           ),
         ],
         const SizedBox(height: AppSpacing.sectionGap),
         Text('Horario estimado de llegada', style: AppTypography.groupTitle),
         const SizedBox(height: 10),
         SlotPicker(
-          options: _slots,
-          selected: _slot,
-          onChanged: (v) => setState(() => _slot = v),
+          options: _ConfirmarSolicitudScreenState._slots,
+          selected: slot,
+          onChanged: onSlotChanged,
         ),
         const SizedBox(height: 10),
         Text(

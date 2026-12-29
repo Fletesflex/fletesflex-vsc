@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../models/my_offer.dart';
 import '../models/service_type.dart';
 import '../routes.dart';
+import '../services/mis_ofertas_service.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
@@ -20,17 +22,17 @@ enum OfferStatusTab {
 
   /// Used in the empty-state title ("Todavía no tenés ofertas …").
   final String emptyNoun;
-}
 
-/// One of the carrier's own offers.
-class _MyOffer {
-  const _MyOffer(this.type, this.reference, this.route, this.when, this.budget);
-
-  final ServiceType type;
-  final String reference;
-  final String route;
-  final String when;
-  final int budget;
+  /// Whether [offer] belongs in this tab.
+  bool matches(MyOffer offer) => switch (this) {
+        pendientes => offer.estado == OfferStatus.pendiente,
+        aceptadas =>
+          offer.estado == OfferStatus.elegida && !offer.servicioFinalizado,
+        finalizadas =>
+          offer.estado == OfferStatus.elegida && offer.servicioFinalizado,
+        rechazadas => offer.estado == OfferStatus.rechazada ||
+            offer.estado == OfferStatus.retirada,
+      };
 }
 
 /// Carrier's offers by status, implemented from the Figma
@@ -45,26 +47,48 @@ class MisOfertasScreen extends StatefulWidget {
 }
 
 class _MisOfertasScreenState extends State<MisOfertasScreen> {
-  // TODO: load from the API. Only "Pendientes" has data in the design.
-  static const _offers = {
-    OfferStatusTab.pendientes: [
-      _MyOffer(ServiceType.mudanza, '#9482', 'Palermo → Belgrano',
-          'Sáb 12 Oct · 09:00', 48000),
-      _MyOffer(ServiceType.flete, '#8571', 'Flores → Lanús',
-          'Mar 15 Oct · 11:00', 22000),
-      _MyOffer(ServiceType.mensajeria, '#7324', 'Recoleta → Microcentro',
-          'Hoy · 16:30', 9500),
-    ],
-  };
-
+  late Future<List<MyOffer>> _future = MisOfertasService.mias();
   OfferStatusTab? _tab;
+
+  void _retry() => setState(() => _future = MisOfertasService.mias());
+
+  Future<void> _retirar(MyOffer offer) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Retirar esta oferta?'),
+        content: const Text(
+          'El solicitante ya no la va a ver entre sus opciones.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Volver'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sí, retirar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await MisOfertasService.retirar(offer.id);
+      if (!mounted) return;
+      showFormMessage(context, 'Retiraste la oferta.');
+      _retry();
+    } on MisOfertasFailure catch (failure) {
+      if (!mounted) return;
+      showFormMessage(context, failure.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final tab = _tab ??
         (ModalRoute.of(context)?.settings.arguments as OfferStatusTab? ??
             OfferStatusTab.pendientes);
-    final offers = _offers[tab] ?? const <_MyOffer>[];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -104,42 +128,73 @@ class _MisOfertasScreenState extends State<MisOfertasScreen> {
               onChanged: (t) => setState(() => _tab = t),
             ),
             Expanded(
-              child: offers.isEmpty
-                  ? _EmptyState(tab: tab)
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sectionGap,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
-                      ),
-                      children: [
-                        const HintBanner(
-                          iconAsset: 'assets/icons/message_circle_more.svg',
-                          text: 'Las ofertas aceptadas incluyen chat directo '
-                              'con el solicitante.',
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Ofertas ${tab.emptyNoun}',
-                              style: AppTypography.userName,
-                            ),
-                            Text(
-                              '${offers.length} activas',
-                              style: AppTypography.featureLabel,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        for (final (i, offer) in offers.indexed) ...[
-                          if (i > 0) const SizedBox(height: AppSpacing.md),
-                          _MyOfferCard(offer: offer),
+              child: FutureBuilder<List<MyOffer>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('No pudimos cargar tus ofertas.'),
+                          const SizedBox(height: AppSpacing.sm),
+                          TextLinkButton(
+                            label: 'Reintentar',
+                            onPressed: _retry,
+                          ),
                         ],
-                      ],
+                      ),
+                    );
+                  }
+                  final offers = [
+                    for (final o in snapshot.data!)
+                      if (tab.matches(o)) o,
+                  ];
+                  if (offers.isEmpty) return _EmptyState(tab: tab);
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sectionGap,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
                     ),
+                    children: [
+                      const HintBanner(
+                        iconAsset: 'assets/icons/message_circle_more.svg',
+                        text: 'Las ofertas aceptadas incluyen chat directo '
+                            'con el solicitante.',
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Ofertas ${tab.emptyNoun}',
+                            style: AppTypography.userName,
+                          ),
+                          Text(
+                            '${offers.length} activas',
+                            style: AppTypography.featureLabel,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      for (final (i, offer) in offers.indexed) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.md),
+                        _MyOfferCard(
+                          offer: offer,
+                          onRetirar: offer.estado == OfferStatus.pendiente
+                              ? () => _retirar(offer)
+                              : null,
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -275,12 +330,22 @@ class HintBanner extends StatelessWidget {
 }
 
 class _MyOfferCard extends StatelessWidget {
-  const _MyOfferCard({required this.offer});
+  const _MyOfferCard({required this.offer, this.onRetirar});
 
-  final _MyOffer offer;
+  final MyOffer offer;
+  final VoidCallback? onRetirar;
+
+  String get _tagLabel => switch (offer.estado) {
+        OfferStatus.pendiente => 'Pendiente',
+        OfferStatus.elegida =>
+          offer.servicioFinalizado ? 'Finalizada' : 'Aceptada',
+        OfferStatus.rechazada => 'Rechazada',
+        OfferStatus.retirada => 'Retirada',
+      };
 
   void _open(BuildContext context) {
-    Navigator.of(context).pushNamed(AppRoutes.detalleSolicitud);
+    Navigator.of(context)
+        .pushNamed(AppRoutes.detalleSolicitud, arguments: offer.solicitudId);
   }
 
   @override
@@ -298,16 +363,13 @@ class _MyOfferCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  'Ref: ${offer.reference}',
+                  'Ref: #${offer.numero}',
                   style: AppTypography.itemSubtitle.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const AppTag(
-                'Pendiente',
-                textColor: AppColors.accentDeep,
-              ),
+              AppTag(_tagLabel, textColor: AppColors.accentDeep),
             ],
           ),
           const SizedBox(height: 14),
@@ -339,7 +401,7 @@ class _MyOfferCard extends StatelessWidget {
                 height: 14,
               ),
               const SizedBox(width: AppSpacing.xxs),
-              Text(offer.when, style: AppTypography.routeText),
+              Text(offer.schedule, style: AppTypography.routeText),
             ],
           ),
           const SizedBox(height: 14),
@@ -354,29 +416,32 @@ class _MyOfferCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('TU PRESUPUESTO', style: AppTypography.micro),
+                    Text('PRECIO', style: AppTypography.micro),
                     const SizedBox(height: 1),
                     Text(
-                      formatArs(offer.budget),
+                      formatArs(offer.precio),
                       style: AppTypography.priceSmall,
                     ),
                   ],
                 ),
-                Row(
-                  children: [
-                    Text('Ver detalle', style: AppTypography.featureLabel),
-                    const SizedBox(width: AppSpacing.xxs),
-                    SvgPicture.asset(
-                      'assets/icons/chevron_right.svg',
-                      width: 14,
-                      height: 14,
-                      colorFilter: const ColorFilter.mode(
-                        AppColors.textPrimary,
-                        BlendMode.srcIn,
+                if (onRetirar != null)
+                  TextLinkButton(label: 'Retirar oferta', onPressed: onRetirar!)
+                else
+                  Row(
+                    children: [
+                      Text('Ver detalle', style: AppTypography.featureLabel),
+                      const SizedBox(width: AppSpacing.xxs),
+                      SvgPicture.asset(
+                        'assets/icons/chevron_right.svg',
+                        width: 14,
+                        height: 14,
+                        colorFilter: const ColorFilter.mode(
+                          AppColors.textPrimary,
+                          BlendMode.srcIn,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -419,9 +484,10 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            // TODO: confirm copy for the tabs other than "Finalizadas".
-            'Cuando completes un servicio coordinado por la app, aparecerá '
-            'listado en esta pestaña.',
+            tab == OfferStatusTab.finalizadas
+                ? 'Cuando completes un servicio coordinado por la app, '
+                    'aparecerá listado en esta pestaña.'
+                : 'Cuando ofertes en una solicitud, la vas a ver acá.',
             style: AppTypography.body.copyWith(fontSize: 14),
             textAlign: TextAlign.center,
           ),
