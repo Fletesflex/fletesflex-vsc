@@ -67,7 +67,7 @@ L1 y T1 se hacen en paralelo. **L1 desbloquea casi todo lo demás: va primero.**
   dirección exacta. Puede empezar con solicitudes cargadas a mano, sin esperar a L2.
   *Pantallas:* `transportista_solicitudes`, `detalle_solicitud`.
   *Listo cuando:* una solicitud de Luciano aparece en el celular de Tiago.
-- [ ] **T4 · Ofrecerse.** Enviar y retirar una oferta, y verlas por estado.
+- [x] **T4 · Ofrecerse.** Enviar y retirar una oferta, y verlas por estado.
   *Pantallas:* `confirmar_solicitud`, `oferta_enviada`, `mis_ofertas`.
   *Listo cuando:* no se puede ofertar dos veces ni sin estar aprobado.
 - [x] **L3 · Ver ofertas y elegir.** Puede empezar con ofertas cargadas a mano, sin esperar a T4.

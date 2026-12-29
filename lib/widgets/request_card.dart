@@ -70,7 +70,7 @@ class RequestCard extends StatelessWidget {
             children: [
               ServiceBadge(request.type),
               Text(
-                request.postedAgo,
+                formatRelativeTime(request.creadoEn),
                 style: AppTypography.itemSubtitle.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -96,13 +96,7 @@ class RequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              _Meta('assets/icons/calendar_xs_2.svg', request.when),
-              const SizedBox(width: AppSpacing.md),
-              _Meta('assets/icons/navigation.svg', request.distance),
-            ],
-          ),
+          _Meta('assets/icons/calendar_xs_2.svg', request.schedule),
           if (request.requirements.isNotEmpty) ...[
             const SizedBox(height: 14),
             Wrap(
@@ -129,7 +123,7 @@ class RequestCard extends StatelessWidget {
                     Text('REFERENCIA CLIENTE', style: AppTypography.micro),
                     const SizedBox(height: 1),
                     Text(
-                      formatArs(request.referencePrice),
+                      formatArs(request.precio),
                       style: AppTypography.priceSmall,
                     ),
                   ],

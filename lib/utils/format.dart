@@ -25,6 +25,15 @@ String formatDateLong(DateTime d) =>
 /// "Octubre de 2026".
 String formatMonthYear(DateTime d) => '${_monthsLong[d.month - 1]} de ${d.year}';
 
+/// "Hace 5 min" / "Hace 3 h" / "Hace 2 d".
+String formatRelativeTime(DateTime d) {
+  final diff = DateTime.now().toUtc().difference(d.toUtc());
+  if (diff.inMinutes < 1) return 'Recién';
+  if (diff.inMinutes < 60) return 'Hace ${diff.inMinutes} min';
+  if (diff.inHours < 24) return 'Hace ${diff.inHours} h';
+  return 'Hace ${diff.inDays} d';
+}
+
 /// "$145.000" — whole pesos with "." thousands separators.
 String formatArs(int amount) {
   final digits = amount.abs().toString();

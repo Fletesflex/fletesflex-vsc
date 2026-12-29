@@ -1,68 +1,96 @@
+import 'request_draft.dart';
 import 'service_type.dart';
 
-/// A transport request as seen by carriers in the marketplace.
+/// A published request ("solicitud"), as a carrier sees it: the exact
+/// address isn't included — only the zone, until they're the one chosen.
 class TransportRequest {
   const TransportRequest({
+    required this.id,
+    required this.numero,
     required this.type,
-    required this.route,
-    required this.when,
-    required this.distance,
-    required this.referencePrice,
-    required this.postedAgo,
-    this.requirements = const [],
+    required this.origenZona,
+    required this.destinoZona,
+    this.fecha,
+    this.franja,
+    required this.loAntesPosible,
+    required this.precio,
+    required this.necesidades,
+    required this.detalle,
+    required this.fotos,
+    required this.creadoEn,
   });
 
+  factory TransportRequest.fromJson(Map<String, dynamic> json) =>
+      TransportRequest(
+        id: json['id'] as String,
+        numero: json['numero'] as int,
+        type: ServiceType.values.byName(json['tipo'] as String),
+        origenZona: json['origen_zona'] as String,
+        destinoZona: json['destino_zona'] as String,
+        fecha: json['fecha'] == null
+            ? null
+            : DateTime.parse(json['fecha'] as String),
+        franja: json['franja'] == null
+            ? null
+            : TimeSlot.values.byName(json['franja'] as String),
+        loAntesPosible: json['lo_antes_posible'] as bool,
+        precio: json['precio'] as int,
+        necesidades: List<String>.from(json['necesidades'] as List),
+        detalle: json['detalle'] as Map<String, dynamic>,
+        fotos: List<String>.from(json['fotos'] as List),
+        creadoEn: DateTime.parse(json['creado_en'] as String),
+      );
+
+  final String id;
+  final int numero;
   final ServiceType type;
 
-  /// "Palermo → Belgrano".
-  final String route;
+  /// Zone only: the exact address is in `solicitud_direcciones`, hidden
+  /// until a carrier is chosen.
+  final String origenZona;
+  final String destinoZona;
 
-  /// "Sáb 12 Oct · 09:00".
-  final String when;
+  final DateTime? fecha;
+  final TimeSlot? franja;
+  final bool loAntesPosible;
+  final int precio;
 
-  /// "~4.2 km".
-  final String distance;
+  /// Codes: `ayudantes`, `sogas`, `escalera`.
+  final List<String> necesidades;
 
-  /// Client's reference price in whole ARS.
-  final int referencePrice;
+  /// `{objetos: [...]}` for mudanza/flete, `{paquete, peso_kg, ...}` for
+  /// mensajería — see docs/BASE_DE_DATOS.md.
+  final Map<String, dynamic> detalle;
 
-  /// "Hace 5 min" / "Urgente ⚡".
-  final String postedAgo;
+  /// Paths in the private `solicitudes` bucket; sign them to display.
+  final List<String> fotos;
 
-  /// (icon asset, label) pairs, e.g. helpers or stairs.
-  final List<(String, String)> requirements;
+  final DateTime creadoEn;
+
+  String get route => '$origenZona → $destinoZona';
+
+  String get schedule =>
+      loAntesPosible ? 'Lo antes posible' : '${_shortDate(fecha!)} · ${franja!.shortLabel}';
+
+  /// (icon asset, label) pairs for the requirement tags.
+  List<(String, String)> get requirements => [
+    for (final codigo in necesidades) ?_requirementLabels[codigo],
+  ];
+
+  static const _requirementLabels = {
+    'ayudantes': ('assets/icons/users_muted.svg', 'Ayudantes'),
+    'escalera': ('assets/icons/trending_up_muted.svg', 'Escalera'),
+    'sogas': ('assets/icons/anchor_muted.svg', 'Sogas'),
+  };
+
+  static String _shortDate(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 }
 
-/// Sample data mirroring the Figma mockups until the API is wired up.
-abstract final class SampleRequests {
-  static const all = [
-    TransportRequest(
-      type: ServiceType.mudanza,
-      route: 'Palermo → Belgrano',
-      when: 'Sáb 12 Oct · 09:00',
-      distance: '~4.2 km',
-      referencePrice: 45000,
-      postedAgo: 'Hace 5 min',
-      requirements: [
-        ('assets/icons/users_muted.svg', 'Ayudantes (2)'),
-        ('assets/icons/trending_up_muted.svg', 'Escalera'),
-      ],
-    ),
-    TransportRequest(
-      type: ServiceType.flete,
-      route: 'Caballito → Avellaneda',
-      when: 'Lun 14 Oct · 14:00',
-      distance: '~8.7 km',
-      referencePrice: 30000,
-      postedAgo: 'Hace 15 min',
-    ),
-    TransportRequest(
-      type: ServiceType.mensajeria,
-      route: 'Recoleta → Microcentro',
-      when: 'Hoy · 16:30',
-      distance: '~3.1 km',
-      referencePrice: 12000,
-      postedAgo: 'Urgente ⚡',
-    ),
-  ];
+extension on TimeSlot {
+  String get shortLabel => switch (this) {
+    TimeSlot.manana => 'Mañana',
+    TimeSlot.tarde => 'Tarde',
+    TimeSlot.noche => 'Noche',
+  };
 }
