@@ -39,7 +39,9 @@ class _TransportistaSolicitudesScreenState
   }
 
   void _retry() {
-    setState(() => _future = SolicitudesTransportistaService.disponibles());
+    setState(() {
+      _future = SolicitudesTransportistaService.disponibles();
+    });
   }
 
   List<TransportRequest> _applyFilters(List<TransportRequest> all) => [
