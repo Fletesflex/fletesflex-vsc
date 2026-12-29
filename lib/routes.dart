@@ -9,9 +9,8 @@ import 'screens/calificacion_screens.dart';
 import 'screens/cancelar_servicio_screens.dart';
 import 'screens/captura_dni_dorso_screen.dart';
 import 'screens/captura_dni_frente_screen.dart';
-import 'screens/carga_cedula_vehiculo_screen.dart';
+import 'screens/carga_documento_vehiculo_screen.dart';
 import 'screens/carga_pago_screen.dart';
-import 'screens/carga_seguro_vehiculo_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/codigo_verificacion_screen.dart';
 import 'screens/comprobante_pago_screen.dart';
@@ -222,6 +221,8 @@ abstract final class AppRoutes {
       '/transportista/verificacion/documentos/rechazado';
   static const String cargaCedulaVehiculo =
       '/transportista/verificacion/documentos/cedula';
+  static const String cargaVtvVehiculo =
+      '/transportista/verificacion/documentos/vtv';
 
   // Carrier: earnings.
   static const String misCobros = '/transportista/cobros';
@@ -332,10 +333,15 @@ abstract final class AppRoutes {
     verificacionRechazada: (_) => const VerificacionRechazadaScreen(),
     datosVehiculo: (_) => const DatosVehiculoScreen(),
     estadoDocumentacion: (_) => const EstadoDocumentacionScreen(),
-    cargaSeguroVehiculo: (_) => const CargaSeguroVehiculoScreen(),
-    documentoEnRevision: (_) => const DocumentoEnRevisionScreen(),
+    cargaSeguroVehiculo: (_) => const CargaDocumentoVehiculoScreen(),
+    documentoEnRevision: (context) => DocumentoEnRevisionScreen(
+      documentTitle:
+          ModalRoute.of(context)?.settings.arguments as String? ??
+          'Seguro del vehículo',
+    ),
     documentoRechazado: (_) => const DocumentoRechazadoScreen(),
-    cargaCedulaVehiculo: (_) => const CargaCedulaVehiculoScreen(),
+    cargaCedulaVehiculo: (_) => const CargaDocumentoVehiculoScreen(),
+    cargaVtvVehiculo: (_) => const CargaDocumentoVehiculoScreen(),
     misCobros: (_) => const MisCobrosScreen(),
     datosCobro: (_) => const DatosCobroScreen(),
   };

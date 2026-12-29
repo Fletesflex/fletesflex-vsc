@@ -57,7 +57,7 @@ L1 y T1 se hacen en paralelo. **L1 desbloquea casi todo lo demás: va primero.**
   *Faltan:* los montos definitivos (D2; hoy son provisorios, en la tabla `tarifas`).
 - [x] **L2b · Fotos de la solicitud.** Hasta 3, con el componente de T1. Se suben después de
   publicar. Las paradas intermedias quedaron ocultas: la base todavía no las guarda.
-- [ ] **T2 · Verificación y vehículo.** DNI, selfie, cédula, seguro y VTV al bucket privado,
+- [x] **T2 · Verificación y vehículo.** DNI, selfie, cédula, seguro y VTV al bucket privado,
   datos del vehículo, y estado real de cada documento. Quitar la aprobación automática.
   *Pantallas:* `verificacion_*`, `captura_dni_*`, `prueba_de_vida_selfie`,
   `identidad_verificada_ok`, `datos_vehiculo`, `estado_documentacion`, `carga_*_vehiculo`,

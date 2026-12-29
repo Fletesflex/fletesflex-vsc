@@ -1,22 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../models/verificacion.dart';
 import '../routes.dart';
+import '../services/verificacion_service.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
 
 /// Step 2 of 4 in the carrier identity-verification flow: back side of the
 /// DNI. Implemented from the Figma "captura-dni-dorso" design (file
 /// neRKyJz313WM7CEdoZdgGl, node 13:4), reusing the tokens in `lib/theme/`.
-class CapturaDniDorsoScreen extends StatelessWidget {
+class CapturaDniDorsoScreen extends StatefulWidget {
   const CapturaDniDorsoScreen({super.key});
 
-  void _handleCapture(BuildContext context) {
-    // TODO: open the device camera and capture the DNI back photo.
-    Navigator.of(context).pushNamed(AppRoutes.pruebaDeVidaSelfie);
-  }
+  @override
+  State<CapturaDniDorsoScreen> createState() => _CapturaDniDorsoScreenState();
+}
 
-  void _handleUpload(BuildContext context) {
-    // TODO: open the gallery picker for the DNI back photo.
+class _CapturaDniDorsoScreenState extends State<CapturaDniDorsoScreen> {
+  bool _loading = false;
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    if (_loading) return;
+    final photo = await pickAndResizePhoto(source);
+    if (photo == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await VerificacionService.uploadDocumento(TipoDocumento.dniDorso, photo);
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(AppRoutes.pruebaDeVidaSelfie);
+    } on VerificacionFailure catch (error) {
+      if (!mounted) return;
+      showFormMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -63,10 +82,15 @@ class CapturaDniDorsoScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottom: VerificationCaptureControls(
-        onCapture: () => _handleCapture(context),
-        onUpload: () => _handleUpload(context),
-      ),
+      bottom: _loading
+          ? const Padding(
+              padding: EdgeInsets.all(AppSpacing.lg),
+              child: CircularProgressIndicator(color: AppColors.surface),
+            )
+          : VerificationCaptureControls(
+              onCapture: () => _pickAndUpload(ImageSource.camera),
+              onUpload: () => _pickAndUpload(ImageSource.gallery),
+            ),
       children: [
         DocumentViewfinder(
           badgeLabel: 'Dorso del DNI',

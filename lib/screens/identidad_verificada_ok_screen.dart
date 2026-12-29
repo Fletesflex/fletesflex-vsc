@@ -5,10 +5,15 @@ import '../routes.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
-/// Carrier identity-verification success screen, implemented from the
-/// Figma "identidad-verificada-ok" design (file neRKyJz313WM7CEdoZdgGl,
-/// node 17:132), reusing the tokens in `lib/theme/` and the [SuccessBurst]
-/// illustration shared with the other result screens.
+/// Confirmation that the carrier's DNI and selfie photos were uploaded,
+/// implemented from the Figma "identidad-verificada-ok" design (file
+/// neRKyJz313WM7CEdoZdgGl, node 17:132), reusing the tokens in `lib/theme/`
+/// and the [SuccessBurst] illustration shared with the other result
+/// screens.
+///
+/// This isn't a real approval: someone from FletesFlex reviews the photos
+/// later from the Supabase panel, so the copy here only confirms the
+/// upload, never "identidad verificada" or similar.
 class IdentidadVerificadaOkScreen extends StatelessWidget {
   const IdentidadVerificadaOkScreen({super.key});
 
@@ -31,15 +36,15 @@ class IdentidadVerificadaOkScreen extends StatelessWidget {
         const SuccessBurst(),
         const SizedBox(height: 28),
         Text(
-          '¡Identidad verificada!',
+          '¡Ya recibimos tus datos!',
           style: AppTypography.display,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Tu identidad fue validada correctamente. Ahora necesitamos la '
-          'documentación de tu vehículo para que puedas empezar a recibir '
-          'solicitudes.',
+          'Nuestro equipo va a revisar tu DNI y tu selfie. Ahora '
+          'necesitamos la documentación de tu vehículo para que puedas '
+          'empezar a recibir solicitudes.',
           style: AppTypography.body,
           textAlign: TextAlign.center,
         ),
@@ -50,11 +55,11 @@ class IdentidadVerificadaOkScreen extends StatelessWidget {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _VerifiedDetailRow(label: 'DNI validado por RENAPER'),
+              _VerifiedDetailRow(label: 'DNI recibido'),
               SizedBox(height: AppSpacing.md),
               AppDivider(thin: true),
               SizedBox(height: AppSpacing.md),
-              _VerifiedDetailRow(label: 'Prueba de vida (Selfie) aprobada'),
+              _VerifiedDetailRow(label: 'Prueba de vida (selfie) recibida'),
             ],
           ),
         ),

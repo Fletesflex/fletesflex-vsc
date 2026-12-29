@@ -1,20 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../models/verificacion.dart';
 import '../routes.dart';
+import '../services/verificacion_service.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
 
 /// Step 3 of 4 in the carrier identity-verification flow: the liveness
 /// selfie. Implemented from the Figma "prueba-de-vida-selfie" design (file
 /// neRKyJz313WM7CEdoZdgGl, node 17:4), reusing the tokens in `lib/theme/`
 /// and the camera chrome from the DNI capture steps.
-class PruebaDeVidaSelfieScreen extends StatelessWidget {
+///
+/// There's no on-device face detection: the tap on the viewfinder opens the
+/// front camera and the carrier takes the photo themselves.
+class PruebaDeVidaSelfieScreen extends StatefulWidget {
   const PruebaDeVidaSelfieScreen({super.key});
 
-  void _handleAutoCapture(BuildContext context) {
-    // TODO: run on-device face detection and capture the selfie
-    // automatically once a face is framed; this tap is a stand-in trigger.
-    Navigator.of(context).pushNamed(AppRoutes.verificacionProcesando);
+  @override
+  State<PruebaDeVidaSelfieScreen> createState() =>
+      _PruebaDeVidaSelfieScreenState();
+}
+
+class _PruebaDeVidaSelfieScreenState extends State<PruebaDeVidaSelfieScreen> {
+  bool _loading = false;
+
+  Future<void> _handleCapture() async {
+    if (_loading) return;
+    final photo = await pickAndResizePhoto(
+      ImageSource.camera,
+      preferredCameraDevice: CameraDevice.front,
+    );
+    if (photo == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await VerificacionService.uploadDocumento(TipoDocumento.selfie, photo);
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(AppRoutes.verificacionProcesando);
+    } on VerificacionFailure catch (error) {
+      if (!mounted) return;
+      showFormMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -71,8 +100,15 @@ class PruebaDeVidaSelfieScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: GestureDetector(
-            onTap: () => _handleAutoCapture(context),
-            child: _SelfieViewfinder(),
+            onTap: _handleCapture,
+            child: _loading
+                ? const SizedBox(
+                    height: 340,
+                    child: Center(
+                      child: CircularProgressIndicator(color: AppColors.accent),
+                    ),
+                  )
+                : const _SelfieViewfinder(),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -81,7 +117,7 @@ class PruebaDeVidaSelfieScreen extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                'Mirá al frente y parpadeá',
+                'Mirá al frente, con buena luz',
                 style: AppTypography.cardHeading.copyWith(
                   color: Colors.white,
                 ),
@@ -89,7 +125,7 @@ class PruebaDeVidaSelfieScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                'La captura es automática al detectar tu rostro',
+                'Tocá el círculo para sacarte la foto',
                 style: AppTypography.chip.copyWith(
                   color: Colors.white.withValues(alpha: 0.7),
                 ),
@@ -103,8 +139,8 @@ class PruebaDeVidaSelfieScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Esto confirma que sos vos y que coincidís con la foto de tu '
-                'DNI. No almacenamos datos biométricos.',
+                'La usamos para confirmar que sos vos. No almacenamos datos '
+                'biométricos.',
                 style: AppTypography.caption.copyWith(
                   color: Colors.white.withValues(alpha: 0.7),
                   height: 1.4,
