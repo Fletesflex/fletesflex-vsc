@@ -19,7 +19,7 @@ class PublicacionActivaScreen extends StatelessWidget {
         label: 'Ver mis solicitudes',
         variant: ButtonVariant.soft,
         onPressed: () =>
-            Navigator.of(context).pushNamed(AppRoutes.listadoOfertas),
+            Navigator.of(context).pushNamed(AppRoutes.misSolicitudes),
       ),
       children: [
         const SizedBox(height: AppSpacing.lg),

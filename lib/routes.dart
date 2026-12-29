@@ -46,6 +46,7 @@ import 'screens/mensajeria_publicada_screen.dart';
 import 'screens/mi_perfil_screens.dart';
 import 'screens/mis_cobros_screen.dart';
 import 'screens/mis_ofertas_screen.dart';
+import 'screens/mis_solicitudes_screen.dart';
 import 'screens/notificacion_transportista_screen.dart';
 import 'screens/notificaciones_screen.dart';
 import 'screens/oferta_enviada_screen.dart';
@@ -99,6 +100,7 @@ abstract final class AppRoutes {
   static const String mensajeriaPublicada = '/mensajeria/publicada';
 
   // Requester: offers.
+  static const String misSolicitudes = '/solicitudes';
   static const String listadoOfertas = '/ofertas';
   static const String perfilTransportista = '/ofertas/perfil';
   static const String confirmacionTransportista = '/ofertas/confirmar';
@@ -245,6 +247,7 @@ abstract final class AppRoutes {
     formularioPaso2: (_) => const FormularioPaso2Screen(),
     resumenPrecio: (_) => const ResumenPrecioScreen(),
     publicacionActiva: (_) => const PublicacionActivaScreen(),
+    misSolicitudes: (_) => const MisSolicitudesScreen(),
     listadoOfertas: (_) => const ListadoOfertasScreen(),
     perfilTransportista: (_) => const PerfilTransportistaScreen(),
     confirmacionTransportista: (_) => const ConfirmacionTransportistaScreen(),

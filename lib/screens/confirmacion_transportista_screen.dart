@@ -1,35 +1,59 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../models/offer.dart';
+import '../models/received_offer.dart';
 import '../routes.dart';
+import '../services/ofertas_service.dart';
+import '../services/solicitudes_service.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
 import 'comprobante_pago_screen.dart' show ShadowBackButton;
+import 'request_flow.dart';
 
 /// Confirmation step shown right after the requester picks an offer and
 /// before the success screen, implemented from the Figma
 /// "confirmacion-transportista" design (file neRKyJz313WM7CEdoZdgGl, node
-/// 30:4). Receives the chosen [Offer] as the route argument.
-class ConfirmacionTransportistaScreen extends StatelessWidget {
+/// 30:4). Receives the id of the chosen offer as the route argument.
+class ConfirmacionTransportistaScreen extends StatefulWidget {
   const ConfirmacionTransportistaScreen({super.key});
 
-  void _handleConfirm(BuildContext context, Offer offer) {
-    // TODO: confirm the chosen carrier with the backend before navigating.
-    Navigator.of(context).pushNamed(
-      AppRoutes.exitoConfirmacion,
-      arguments: offer,
-    );
+  @override
+  State<ConfirmacionTransportistaScreen> createState() =>
+      _ConfirmacionTransportistaScreenState();
+}
+
+class _ConfirmacionTransportistaScreenState
+    extends State<ConfirmacionTransportistaScreen>
+    with RouteId {
+  late Future<(PublishedRequest, ReceivedOffer)> _data;
+  bool _confirming = false;
+
+  @override
+  void onIdReady() {
+    _data = OfertasService.byId(id!)..ignore();
+  }
+
+  Future<void> _handleConfirm() async {
+    setState(() => _confirming = true);
+    try {
+      await OfertasService.choose(id!);
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.exitoConfirmacion,
+        (route) => route.settings.name == AppRoutes.home,
+        arguments: id,
+      );
+    } on RequestFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _confirming = false);
+      showFormMessage(context, failure.message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final offer = ModalRoute.of(context)?.settings.arguments as Offer? ??
-        SampleOffers.andres;
-    final carrier = offer.carrier;
-    final firstName = carrier.name.split(' ').first;
-
+    if (id == null) return const Scaffold();
     return AppPage(
       header: const Padding(
         padding: EdgeInsets.fromLTRB(
@@ -49,7 +73,21 @@ class ConfirmacionTransportistaScreen extends StatelessWidget {
       children: [
         Text('Confirmá tu elección', style: AppTypography.display),
         const SizedBox(height: AppSpacing.md),
-        _CarrierCard(carrier: carrier, vehicle: offer.vehicle),
+        LoadedView(
+          future: _data,
+          onRetry: () => setState(onIdReady),
+          builder: (data) => _buildSummary(data.$1, data.$2),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummary(PublishedRequest request, ReceivedOffer offer) {
+    final carrier = offer.carrier;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CarrierCard(carrier: carrier),
         const SizedBox(height: AppSpacing.sectionGap),
         AppCard(
           borderWidth: 0,
@@ -63,30 +101,31 @@ class ConfirmacionTransportistaScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               const AppDivider(thin: true),
               const SizedBox(height: AppSpacing.md),
-              // TODO: fill from the confirmed request.
-              const InfoRow(
+              InfoRow(
                 iconAsset: 'assets/icons/box_md.svg',
                 label: 'Tipo',
-                value: 'Mudanza chica',
+                value: request.type.label,
               ),
               const SizedBox(height: 14),
-              const InfoRow(
+              InfoRow(
                 iconAsset: 'assets/icons/map_pin.svg',
                 label: 'Ruta',
-                value: 'Palermo → Belgrano',
+                value: request.route,
               ),
               const SizedBox(height: 14),
-              const InfoRow(
+              InfoRow(
                 iconAsset: 'assets/icons/calendar_md.svg',
                 label: 'Fecha',
-                value: 'Sáb 12 Oct, 10:00–13:00',
+                value: request.dateLabel,
               ),
-              const SizedBox(height: 14),
-              const InfoRow(
-                iconAsset: 'assets/icons/clock_md.svg',
-                label: 'Horario',
-                value: 'Turno mañana',
-              ),
+              if (request.slot != null) ...[
+                const SizedBox(height: 14),
+                InfoRow(
+                  iconAsset: 'assets/icons/clock_md.svg',
+                  label: 'Horario',
+                  value: request.slot!.label,
+                ),
+              ],
             ],
           ),
         ),
@@ -94,15 +133,15 @@ class ConfirmacionTransportistaScreen extends StatelessWidget {
         _PriceBlock(price: offer.price),
         const SizedBox(height: AppSpacing.sectionGap),
         Text(
-          'Al confirmar, le avisamos a $firstName y vas a poder coordinar '
-          'el pago para reservar el servicio.',
+          'Al confirmar, ${carrier.name} va a ver las direcciones exactas y '
+          'se rechazan las demás ofertas.',
           style: AppTypography.routeText.copyWith(height: 1.4),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.md),
         PillButton(
-          label: 'Confirmar y continuar',
-          onPressed: () => _handleConfirm(context, offer),
+          label: _confirming ? 'Confirmando…' : 'Confirmar y continuar',
+          onPressed: _confirming ? null : _handleConfirm,
         ),
         const SizedBox(height: AppSpacing.md),
         Center(
@@ -120,10 +159,9 @@ class ConfirmacionTransportistaScreen extends StatelessWidget {
 /// Avatar + name + rating + vehicle, mirroring the compact header used by
 /// [OfferCard] and the profile hero.
 class _CarrierCard extends StatelessWidget {
-  const _CarrierCard({required this.carrier, required this.vehicle});
+  const _CarrierCard({required this.carrier});
 
-  final Carrier carrier;
-  final String vehicle;
+  final CarrierProfile carrier;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +174,11 @@ class _CarrierCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AppAvatar(carrier.avatarAsset, size: 64),
+          ProfileAvatar(
+            name: carrier.name,
+            photoUrl: carrier.photoUrl,
+            size: 64,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -149,28 +191,30 @@ class _CarrierCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 RatingRow(
                   rating: carrier.rating,
-                  suffix: '(${carrier.completedJobs} viajes)',
+                  suffix: '(${carrier.jobsLabel})',
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    SvgPicture.asset(
-                      'assets/icons/truck_muted_xs.svg',
-                      width: 14,
-                      height: 14,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        vehicle,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.routeText.copyWith(
-                          fontWeight: FontWeight.w500,
+                if (carrier.vehicle != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      SvgPicture.asset(
+                        'assets/icons/truck_muted_xs.svg',
+                        width: 14,
+                        height: 14,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          carrier.vehicle!.title,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.routeText.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -12,7 +12,8 @@ class RatingRow extends StatelessWidget {
     this.large = false,
   });
 
-  final double rating;
+  /// Null shows "Sin calificaciones".
+  final double? rating;
   final String? suffix;
 
   /// Profile-header size (16px amber star, 15/14 text) instead of the
@@ -31,7 +32,7 @@ class RatingRow extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          rating.toStringAsFixed(1),
+          rating?.toStringAsFixed(1) ?? 'Sin calificaciones',
           style: large
               ? AppTypography.tag.copyWith(fontSize: 15)
               : AppTypography.tag,
@@ -101,6 +102,56 @@ class AppAvatar extends StatelessWidget {
             : Border.all(color: ringColor!, width: 3),
         image: DecorationImage(image: AssetImage(asset), fit: BoxFit.cover),
       ),
+    );
+  }
+}
+
+/// Circular profile photo; the initial of [name] while there is none.
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({
+    super.key,
+    required this.name,
+    this.photoUrl,
+    this.size = 48,
+    this.ringColor,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final double size;
+
+  /// Optional 3px ring (accent ring on the profile hero).
+  final Color? ringColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = Center(
+      child: Text(
+        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        style: AppTypography.userName.copyWith(fontSize: size * 0.4),
+      ),
+    );
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      foregroundDecoration: ringColor == null
+          ? null
+          : BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ringColor!, width: 3),
+            ),
+      decoration: const BoxDecoration(
+        color: AppColors.iconSurface,
+        shape: BoxShape.circle,
+      ),
+      child: photoUrl == null
+          ? initial
+          : Image.network(
+              photoUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => initial,
+            ),
     );
   }
 }

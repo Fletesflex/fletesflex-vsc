@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/offer.dart';
+import '../models/received_offer.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import 'app_card.dart';
@@ -18,11 +18,12 @@ class OfferCard extends StatelessWidget {
     this.onChoose,
   });
 
-  final Offer offer;
+  final ReceivedOffer offer;
 
-  /// Accent 2px border (best/featured offer).
+  /// Accent 2px border (the chosen offer).
   final bool highlighted;
   final VoidCallback? onViewProfile;
+  /// Null hides "Elegir".
   final VoidCallback? onChoose;
 
   @override
@@ -39,7 +40,7 @@ class OfferCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppAvatar(carrier.avatarAsset),
+              ProfileAvatar(name: carrier.name, photoUrl: carrier.photoUrl),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Padding(
@@ -51,7 +52,7 @@ class OfferCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       RatingRow(
                         rating: carrier.rating,
-                        suffix: '(${carrier.completedJobs} mudanzas)',
+                        suffix: '(${carrier.jobsLabel})',
                       ),
                     ],
                   ),
@@ -68,13 +69,28 @@ class OfferCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          AppTag(
-            offer.vehicle,
-            color: AppColors.neutralSurface,
-            textColor: AppColors.textSecondary,
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (carrier.vehicle != null)
+                AppTag(
+                  carrier.vehicle!.title,
+                  color: AppColors.neutralSurface,
+                  textColor: AppColors.textSecondary,
+                ),
+              if (offer.arrival != null)
+                AppTag(
+                  'Llega ${offer.arrival} hs',
+                  color: AppColors.neutralSurface,
+                  textColor: AppColors.textSecondary,
+                ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(offer.note, style: AppTypography.cardDescription),
+          if (offer.note.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(offer.note, style: AppTypography.cardDescription),
+          ],
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -91,7 +107,8 @@ class OfferCard extends StatelessWidget {
                     style: AppTypography.linkSmall,
                   ),
                 ),
-                CompactButton(label: 'Elegir', onPressed: onChoose),
+                if (onChoose != null)
+                  CompactButton(label: 'Elegir', onPressed: onChoose),
               ],
             ),
           ),

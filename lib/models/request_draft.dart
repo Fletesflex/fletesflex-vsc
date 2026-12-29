@@ -1,4 +1,5 @@
 import '../utils/format.dart';
+import '../utils/photo_picker.dart';
 import 'service_type.dart';
 
 /// Time window for the service. The names are the values stored in the
@@ -142,6 +143,7 @@ class RequestDraft {
     this.items = const [],
     this.extras = const {},
     this.package,
+    this.photos = const [],
   });
 
   final ServiceType type;
@@ -157,6 +159,9 @@ class RequestDraft {
   /// Only for [ServiceType.mensajeria].
   final PackageDetails? package;
 
+  /// Uploaded after publishing: their folder is the request's id.
+  final List<PickedPhoto> photos;
+
   bool get asSoonAsPossible => date == null;
 
   List<String> get extraCodes => [for (final extra in extras) extra.name];
@@ -171,6 +176,7 @@ class RequestDraft {
     List<CargoItem>? items,
     Set<RequestExtra>? extras,
     PackageDetails? package,
+    List<PickedPhoto>? photos,
   }) =>
       RequestDraft(
         type: type,
@@ -181,6 +187,7 @@ class RequestDraft {
         items: items ?? this.items,
         extras: extras ?? this.extras,
         package: package ?? this.package,
+        photos: photos ?? this.photos,
       );
 
   /// Payload of `publicar_solicitud`. [price] is the one shown to the user:

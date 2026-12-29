@@ -55,9 +55,8 @@ L1 y T1 se hacen en paralelo. **L1 desbloquea casi todo lo demás: va primero.**
   `mensajeria_*`, `home`.
   *Listo cuando:* la solicitud queda en Supabase y el precio lo calculó la base.
   *Faltan:* los montos definitivos (D2; hoy son provisorios, en la tabla `tarifas`).
-- [ ] **L2b · Fotos y paradas de la solicitud.** Subir fotos con el componente de T1 (se
-  ocultaron los botones hasta entonces). Las paradas intermedias se ocultaron: la base
-  todavía no las guarda.
+- [x] **L2b · Fotos de la solicitud.** Hasta 3, con el componente de T1. Se suben después de
+  publicar. Las paradas intermedias quedaron ocultas: la base todavía no las guarda.
 - [ ] **T2 · Verificación y vehículo.** DNI, selfie, cédula, seguro y VTV al bucket privado,
   datos del vehículo, y estado real de cada documento. Quitar la aprobación automática.
   *Pantallas:* `verificacion_*`, `captura_dni_*`, `prueba_de_vida_selfie`,
@@ -71,10 +70,12 @@ L1 y T1 se hacen en paralelo. **L1 desbloquea casi todo lo demás: va primero.**
 - [ ] **T4 · Ofrecerse.** Enviar y retirar una oferta, y verlas por estado.
   *Pantallas:* `confirmar_solicitud`, `oferta_enviada`, `mis_ofertas`.
   *Listo cuando:* no se puede ofertar dos veces ni sin estar aprobado.
-- [ ] **L3 · Ver ofertas y elegir.** Puede empezar con ofertas cargadas a mano, sin esperar a T4.
+- [x] **L3 · Ver ofertas y elegir.** Puede empezar con ofertas cargadas a mano, sin esperar a T4.
   *Pantallas:* `listado_ofertas`, `perfil_transportista`, `confirmacion_transportista`,
   `exito_confirmacion`.
   *Listo cuando:* al elegir una, las demás quedan rechazadas y se crea el servicio.
+  *Se agregó* `mis_solicitudes`. "Ir a pagar" quedó oculto hasta L4, porque esas pantallas
+  tienen datos bancarios inventados.
 
 **Prueba juntos:** publicar, ofertar y elegir entre dos celulares.
 

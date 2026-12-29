@@ -99,6 +99,10 @@ class _ResumenPrecioScreenState extends State<ResumenPrecioScreen>
             ],
           ),
         ),
+        if (draft.photos.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          PhotoPreviews(draft.photos),
+        ],
         const SizedBox(height: AppSpacing.sectionGap),
         buildPrice(
           (price) => PriceBox(

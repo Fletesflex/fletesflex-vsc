@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
 import 'request_flow.dart';
 
@@ -22,6 +23,7 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen>
   final _instructions = TextEditingController();
   var _packageType = PackageType.cajaChica;
   var _weightKg = 5.0;
+  List<PickedPhoto> _photos = const [];
 
   @override
   void dispose() {
@@ -43,6 +45,7 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen>
           weightKg: _weightKg.round(),
           instructions: instructions,
         ),
+        photos: _photos,
       ),
     );
   }
@@ -135,6 +138,13 @@ class _MensajeriaPaso2ScreenState extends State<MensajeriaPaso2Screen>
           value: _weightKg,
           onChanged: (value) => setState(() => _weightKg = value),
         ),
+        const SizedBox(height: AppSpacing.sectionGap),
+        Text(
+          'SACALE UNA FOTO AL PAQUETE (OPCIONAL)',
+          style: AppTypography.caps,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        PhotoSlots(count: 1, onChanged: (photos) => _photos = photos),
         const SizedBox(height: AppSpacing.sectionGap),
         Text('INSTRUCCIONES ESPECIALES (OPCIONAL)', style: AppTypography.caps),
         const SizedBox(height: AppSpacing.xs),

@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/widgets.dart';
 import 'request_flow.dart';
 
@@ -20,6 +21,7 @@ class FletePaso2Screen extends StatefulWidget {
 class _FletePaso2ScreenState extends State<FletePaso2Screen>
     with RequestStep {
   final List<CargoItem> _items = [];
+  List<PickedPhoto> _photos = const [];
 
   Future<void> _handleAddItem() async {
     if (_items.length >= CargoItem.maxItems) {
@@ -37,7 +39,10 @@ class _FletePaso2ScreenState extends State<FletePaso2Screen>
     }
     Navigator.of(context).pushNamed(
       AppRoutes.fleteConfirmacion,
-      arguments: draft?.copyWith(items: List.of(_items)),
+      arguments: draft?.copyWith(
+        items: List.of(_items),
+        photos: _photos,
+      ),
     );
   }
 
@@ -75,6 +80,10 @@ class _FletePaso2ScreenState extends State<FletePaso2Screen>
           label: 'Agregar objeto',
           onPressed: _handleAddItem,
         ),
+        const SizedBox(height: AppSpacing.sectionGap),
+        Text('FOTOS (OPCIONAL)', style: AppTypography.caps),
+        const SizedBox(height: AppSpacing.xs),
+        PhotoSlots(onChanged: (photos) => _photos = photos),
         const SizedBox(height: AppSpacing.sectionGap),
         Text(
           'Con esta info los transportistas saben qué vehículo necesitás.',

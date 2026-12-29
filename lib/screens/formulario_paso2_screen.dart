@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/request_draft.dart';
 import '../routes.dart';
 import '../theme/theme.dart';
+import '../utils/photo_picker.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
 import 'request_flow.dart';
@@ -23,6 +24,7 @@ class _FormularioPaso2ScreenState extends State<FormularioPaso2Screen>
     with RequestStep {
   final List<CargoItem> _items = [];
   final Set<RequestExtra> _extras = {};
+  List<PickedPhoto> _photos = const [];
 
   DateTime _date = DateTime.now().add(const Duration(days: 7));
   TimeSlot _timeSlot = TimeSlot.manana;
@@ -58,6 +60,7 @@ class _FormularioPaso2ScreenState extends State<FormularioPaso2Screen>
         slot: _timeSlot,
         items: List.of(_items),
         extras: Set.of(_extras),
+        photos: _photos,
       ),
     );
   }
@@ -100,6 +103,10 @@ class _FormularioPaso2ScreenState extends State<FormularioPaso2Screen>
           label: 'Agregar objeto',
           onTap: _handleAddItem,
         ),
+        const SizedBox(height: AppSpacing.md),
+        Text('Fotos (opcional)', style: AppTypography.itemTitle),
+        const SizedBox(height: AppSpacing.xs),
+        PhotoSlots(onChanged: (photos) => _photos = photos),
       ],
     );
   }
